@@ -1,6 +1,6 @@
 # Active Project Basis
 
-Repository memory feedback cycle, updated 2026-11-28.
+Repository memory feedback cycle, updated 2026-12-01.
 
 The V3.14 native OpenClaw memory-slot baseline and parity-preserving Q40 phase
 kernel are merged on main through PR #4 at `e798a72b34f1d62725cc31163a4e5ee144656932`.
@@ -31,6 +31,27 @@ migration. Canceled operations remain canceled. Actual access denials and platfo
 restrictions remain binding; this scope does not authorize bypassing them or
 resuming canceled calls.
 
+## Current priority: a notebook for every project
+
+On 2026-12-01 the user confirmed the long-term goal: every project should carry
+and maintain its own Nollm 速记本. Each project owns its field, sources and history;
+Nollm provides the shared implementation and usage protocol. The
+[long-term roadmap](NOLLM_LONG_TERM_ROADMAP.md) records this direction and the
+[project notebook guide](NOLLM_PROJECT_NOTEBOOK_GUIDE.md) gives the runnable use.
+
+The current stage is project-companion technical validation: make new-project
+onboarding, existing-field continuation, source retrieval, rooted readback,
+revision/history, restart and project isolation work in actual use. Validate the
+code and instructions together, then continue trials in our own projects. The
+first trials use Nollm's notebook and the existing independent global-content
+field. The global knowledge scheme and canonical entry remain unchanged.
+
+The [2026-12-01 validation report](NOLLM_PROJECT_NOTEBOOK_VALIDATION_20261201.md)
+records this stage's actual fixes, tests and copy-only trials. Python/installed
+CLI results, a real LLM's native encounter, and a named harness live run are
+different evidence scopes. The user goal does not imply every project has
+already been provisioned or every harness has passed.
+
 ## Current review and local execution plan
 
 The [2026-11-28 architecture review](NOLLM_ARCHITECTURE_REVIEW_20261128.md)
@@ -42,9 +63,11 @@ shared CLI/provider encounter behavior, same-content quality comparisons, actual
 growth costs and an explicit same-profile production-p8 candidate.
 The repository-memory CLI and OpenClaw memory-slot currently use different
 orchestration paths; their integration and new independent evaluation remain
-execution work. This checkpoint supplies the review, plan and scoped document
-clarifications. The existing global-knowledge scheme and normal entry remain
-unchanged while private real-content trials use independent field copies.
+execution work. The current notebook stage selects the relevant onboarding,
+read/write/source and project-isolation work from that plan; shared provider,
+large-scale performance and production-p8 work remain later independent work.
+The existing global-knowledge scheme and normal entry remain unchanged while
+private real-content trials use independent field copies.
 
 ## Fixed functional test snapshot
 

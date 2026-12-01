@@ -2,6 +2,8 @@
 
 日期：2026-11-28（Asia/Hong_Kong）。这是用户明确要求的本地运行任务。
 
+更新：2026-12-01。当前先执行**项目伴生速记本技术验证**，落实用户“每个项目都自带速记本”的长期目标。接续入口为[使用指南](../NOLLM_PROJECT_NOTEBOOK_GUIDE.md)和[本轮技术验证报告](../NOLLM_PROJECT_NOTEBOOK_VALIDATION_20261201.md)；长期方向见[路线](../NOLLM_LONG_TERM_ROADMAP.md)。先复用本轮已完成修复和实测，推进剩余当前阶段，再根据实际需求继续完整计划的其他工作包。
+
 ## 目标与交付
 
 完成 Nollm 的基线测试、问题定位、代码优化和复验；把实际候选、必要测试及执行结果回传到本 PR。主任务入口是[完整计划](NOLLM_TEST_OPTIMIZATION_PLAN_20261128.md)，[已完成的架构审核](../NOLLM_ARCHITECTURE_REVIEW_20261128.md)说明现有证据和重点缺口。
@@ -11,7 +13,7 @@
 ## 当前状态
 
 - 审核基线：`awdawmip/Nollm@d6e5e5c54a6c542bf66345b6f8f72bb9f3151e3d`。
-- 本 PR 提供完整审核、计划、交接及两处现行文档澄清。产品代码优化、完整本地套件、新独立题、性能与 Host Live 尚待执行。
+- 本 PR 的初始交付提供审核、计划和交接；2026-12-01 增量加入项目速记本代码修复、使用指南与技术验证，实际范围见报告。完整产品套件、新独立题、性能与指定 harness Live 不能由该阶段结果推定已完成。
 - 当前 Core 是 Q40/96 residual_mask_v2。Lab 局部 p8/96 的规范单位、锚和完整地址分离已有实现；生产低精度候选需要同物理 profile 的新比较。
 - 仓库 CLI 已有 stored Surface、单入口相邻下降、read-first、分页和局部重组；OpenClaw memory-slot 的另一条 orchestration 尚未完整接入这些能力。
 - 旧页候选选择、downward NEW 和 unknown-commit Evidence 清理已有修复与回归，先复用证据，不重做历史任务。

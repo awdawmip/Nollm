@@ -47,7 +47,12 @@ def fixed_sources(repo, rev, citations, *, snapshot=None):
     if repo is None:
         raise ValueError("source citations need --repo or --snapshot")
     commit = _commit(repo, rev)
-    return [f"{commit}:{citation}" for citation in citations]
+    references = [f"{commit}:{citation}" for citation in citations]
+    # Resolve the selected windows before persisting an expression: a pinned
+    # commit alone does not make a missing file or an out-of-range line readable.
+    for reference in references:
+        excerpt(repo, reference)
+    return references
 
 
 def save_statement(field, note_id, body, sources, at, revise, reuse=None, *,
@@ -584,6 +589,8 @@ def _recall_observed(field, cursor, target):
 
 def decide(field, cursor, action, target=None, *, note_id=None, body=None, sources=None):
     """Apply the Host's terminal choice in its observed, current locality."""
+    if cursor.get("field") != str(Path(field).resolve()):
+        raise ValueError("encounter cursor belongs to another field")
     result = {"kind": "result", "effect": action, "entry": cursor.get("entry"),
               "focus": cursor.get("focus", cursor.get("entry")),
               "focus_path": cursor.get("focus_path", [cursor["entry"]] if "entry" in cursor else [])}

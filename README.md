@@ -38,6 +38,12 @@ the main development line, and is maintained through the same native encounters
 used to develop Nollm. Completed, unused experiment code has a separate legacy
 archive; active memory and reusable runtime code remain here.
 
+The [project notebook guide](docs/project/NOLLM_PROJECT_NOTEBOOK_GUIDE.md) covers
+starting a new project field, continuing an existing one, installation, evidence,
+revision and readback. The [long-term roadmap](docs/project/NOLLM_LONG_TERM_ROADMAP.md)
+records the user-confirmed goal that every project has its own maintained
+速记本. The current stage is [project-companion technical validation](docs/project/NOLLM_PROJECT_NOTEBOOK_VALIDATION_20261201.md), before wider harness integration.
+
 The [stored Surface formation direction](docs/project/NOLLM_STORED_SURFACE_FORMATION_20261123.md)
 addresses the user's 2026-11-23 correction: the first Surface should read compact
 judgments actually stored in upper physical cells, with details unfolding through
