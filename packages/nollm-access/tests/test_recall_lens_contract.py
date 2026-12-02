@@ -1,9 +1,11 @@
 from copy import deepcopy
+from hashlib import sha256
 
 import pytest
 
 from nollm_access import AccessDecision, AccessMemoryLoop, AccessRuntime, DREAM_SCULPTOR_SCHEMA_VERSION, FileHandleStore, FileStatementStore, LocalityAtlas, MemoryStatement, validate_dream_sculptor_plans
 from nollm_core import CoreRuntime, GeometryAddress, MemoryAtom
+from nollm_access.provenance import FileStatementProvenanceStore, StatementProvenance
 
 
 CAPTURE = {
@@ -66,6 +68,46 @@ def test_context_only_evidence_is_persisted_as_provenance_not_source(tmp_path):
     assert validated.statement.context_refs == (
         "capture:capture-one", "context-capture:capture-context",
     )
+
+
+@pytest.mark.parametrize("unknown", [False, True], ids=["rolled-back", "unknown"])
+def test_junction_failure_keeps_provenance_owned_by_uncertain_placement(tmp_path, monkeypatch, unknown):
+    with AccessMemoryLoop(tmp_path) as loop, monkeypatch.context() as fault:
+        atlas = loop.build_locality_atlas("atlas")
+        plans = validate_dream_sculptor_plans("form", [plan(atlas)], [CAPTURE], atlas)
+        statement = plans[0].statement
+        provenance = StatementProvenance(
+            statement.statement_id, sha256(statement.content_utf8.encode()).hexdigest(),
+            (CAPTURE["capture_id"],), (), (), (), "fixture", "fixture", 1, migration_precision="coarse",
+        )
+        replace = FileHandleStore.replace_handles
+
+        def fail_once(*args, **kwargs):
+            fault.setattr(FileHandleStore, "replace_handles", replace)
+            raise OSError("binding write interrupted")
+
+        def fail_restore(*args):
+            raise OSError("rollback unavailable")
+
+        fault.setattr(FileHandleStore, "replace_handles", fail_once)
+        if unknown:
+            fault.setattr(CoreRuntime, "import_cell_state", fail_restore)
+        result = loop.apply_junction_plans(plans, atlas, "write", provenance_by_statement={statement.statement_id: provenance})
+        outcome, = result["outcomes"]
+        assert outcome["outcome"] == "error"
+        assert outcome.get("commit_state") == ("commit_state_unknown" if unknown else None)
+
+    with AccessMemoryLoop(tmp_path) as reopened, pytest.raises(KeyError):
+        reopened.binding(statement.statement_id)
+    assert not (tmp_path / "access/reorganization.pending.json").exists()
+    statements = FileStatementStore(tmp_path)
+    origins = FileStatementProvenanceStore(tmp_path)
+    if unknown:
+        assert statements.get(statement.statement_id) == statement
+        assert origins.get(statement.statement_id) == provenance
+    else:
+        assert not statements.exists(statement.statement_id)
+        assert not origins.exists(statement.statement_id)
 
 
 def test_sculptor_plan_rejects_fabricated_span_unknown_path_and_free_primary(tmp_path):

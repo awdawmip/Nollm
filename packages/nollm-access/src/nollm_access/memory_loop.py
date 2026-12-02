@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 from pathlib import Path
 from time import perf_counter_ns
 import hashlib
@@ -29,7 +30,7 @@ from .placement_contract import (
     RevisionConfirmationResult,
 )
 from .recall_lens import JunctionSemanticPlan
-from .runtime import AccessRuntime
+from .runtime import AccessConsistencyError, AccessRuntime
 from .statement import MemoryStatement
 from .statement_store import FileStatementStore
 from .provenance import FileStatementProvenanceStore, StatementProvenance
@@ -75,6 +76,35 @@ class DurableReadbackError(RuntimeError):
                 for error in self.errors
             ],
         }
+
+
+@contextmanager
+def _placement_capture(access: AccessRuntime, statements: FileStatementStore,
+                       statement: MemoryStatement, provenance: StatementProvenance | None = None):
+    """Keep inputs for committed or uncertain placements through reopen and recovery."""
+    with access.reorganization_scope():
+        new_statement = not statements.exists(statement.statement_id)
+        provenances = FileStatementProvenanceStore(statements.workspace) if provenance is not None else None
+        new_provenance = provenances is not None and not provenances.exists(statement.statement_id)
+        try:
+            access.capture(statement)
+            if provenance is not None:
+                provenances.put(provenance)
+            yield
+        except Exception:
+            if access.last_commit_state in {"pre_commit", "rolled_back_failure"}:
+                if new_provenance:
+                    provenances.discard_new(provenance)
+                if new_statement:
+                    statements.discard_new(statement)
+            raise
+
+
+def _placement_error(error: Exception) -> dict[str, str]:
+    result = {"outcome": "error", "error": str(error)}
+    if isinstance(error, AccessConsistencyError):
+        result["commit_state"] = error.commit_state
+    return result
 
 
 class AccessMemoryLoop:
@@ -1457,8 +1487,7 @@ class AccessMemoryLoop:
                     }
                     continue
             try:
-                with self._runtime() as access:
-                    access.capture(statement)
+                with self._runtime() as access, _placement_capture(access, statement_store, statement):
                     result = access.apply(decision)
                 durable = self._durable_readback(statement, result)
             except DurableReadbackError as error:
@@ -1468,14 +1497,9 @@ class AccessMemoryLoop:
                     "durable_commit": error.to_mapping(),
                 }
             except Exception as error:
-                if not existed_before and statement_store.exists(
-                    statement.statement_id
-                ):
-                    statement_store.discard_new(statement)
                 verified_by_statement[statement.statement_id] = {
                     "statement_id": statement.statement_id,
-                    "outcome": "error",
-                    "error": str(error),
+                    **_placement_error(error),
                 }
             else:
                 verified_by_statement[statement.statement_id] = {
@@ -1744,10 +1768,6 @@ class AccessMemoryLoop:
                         "Statement provenance does not bind the planned Statement"
                     )
             existed_before = statement_store.exists(plan.statement.statement_id)
-            provenance_existed_before = (
-                provenance is not None
-                and provenance_store.exists(plan.statement.statement_id)
-            )
             if existed_before:
                 try:
                     with self._runtime() as access:
@@ -1786,10 +1806,7 @@ class AccessMemoryLoop:
                     )
                     continue
             try:
-                with self._runtime() as access:
-                    access.capture(plan.statement)
-                    if provenance is not None:
-                        provenance_store.put(provenance)
+                with self._runtime() as access, _placement_capture(access, statement_store, plan.statement, provenance):
                     handle = access.apply(decision)
                 durable = self._durable_readback(plan.statement, handle)
             except DurableReadbackError as error:
@@ -1803,22 +1820,11 @@ class AccessMemoryLoop:
                     }
                 )
             except Exception as error:
-                if (
-                    provenance is not None
-                    and not provenance_existed_before
-                    and provenance_store.exists(plan.statement.statement_id)
-                ):
-                    provenance_store.discard_new(provenance)
-                if not existed_before and statement_store.exists(
-                    plan.statement.statement_id
-                ):
-                    statement_store.discard_new(plan.statement)
                 outcomes.append(
                     {
                         "statement_id": plan.statement.statement_id,
                         "source_capture_ids": list(plan.source_capture_ids),
-                        "outcome": "error",
-                        "error": str(error),
+                        **_placement_error(error),
                     }
                 )
             else:
@@ -2023,19 +2029,13 @@ class AccessMemoryLoop:
                     "operation_timing": empty_timing,
                 }
         statement_store = FileStatementStore(self._workspace)
-        existed_before = statement_store.exists(statement.statement_id)
         with self._runtime() as access:
             persist_started = perf_counter_ns()
-            access.capture(statement)
-            statement_persist_us = (perf_counter_ns() - persist_started) // 1_000
-            try:
+            with _placement_capture(access, statement_store, statement):
+                statement_persist_us = (perf_counter_ns() - persist_started) // 1_000
                 apply_started = perf_counter_ns()
                 result = access.apply(decision)
                 core_apply_us = (perf_counter_ns() - apply_started) // 1_000
-            except Exception:
-                if not existed_before:
-                    statement_store.discard_new(statement)
-                raise
             bind_started = perf_counter_ns()
             if type(result) is AtomHandle:
                 binding = access.handle_store.binding_for_handle(result)
