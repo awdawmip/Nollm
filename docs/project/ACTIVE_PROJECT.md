@@ -46,6 +46,10 @@ code and instructions together, then continue trials in our own projects. The
 first trials use Nollm's notebook and the existing independent global-content
 field. The global knowledge scheme and canonical entry remain unchanged.
 
+The [project companion v1](NOLLM_PROJECT_COMPANION_V1.md) adds the worktree
+entry, pinned-source improvements, native self-maintenance and fresh-reader
+comparisons on both a synthetic project and this project's original field.
+
 The [2026-12-01 validation report](NOLLM_PROJECT_NOTEBOOK_VALIDATION_20261201.md)
 records this stage's actual fixes, tests and copy-only trials. Python/installed
 CLI results, a real LLM's native encounter, and a named harness live run are

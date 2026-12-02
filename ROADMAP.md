@@ -4,7 +4,11 @@ Scheduling follows the [active project basis](docs/project/ACTIVE_PROJECT.md).
 Historical project books do not define the active route, and no validated
 baseline automatically authorizes a later stage.
 
-## M1: Package Core/Access Extraction
+The [current roadmap](docs/project/NOLLM_LONG_TERM_ROADMAP.md) prioritizes one
+maintained native notebook per project. The [first project companion](docs/project/NOLLM_PROJECT_COMPANION_V1.md)
+includes the runnable worktree entry and measured model behavior.
+
+## Historical M1: Package Core/Access Extraction
 
 M1 establishes addressed Core current state, explicit-cell Recall, atomic file
 commands, Access Evidence/Handle stores, external decision mapping, real
@@ -15,7 +19,7 @@ The current active baseline reallocates template generation to Lab, Snapshot
 Protocol to Snapshot, Trace implementations to Trace, and trusted composition
 to Access. This is capability validation, not a final or sealed M1 API.
 
-## Deferred Work
+## Work deferred at M1
 
 OpenClaw Live, real model calls, statement/placement corpora, semantic quality
 evaluation, History/Audit products, PB-scale partitioning, and physical GitHub

@@ -42,17 +42,16 @@ Open Nollm’s own notebook from the checkout:
 
 ```sh
 cli=lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/memory.py
-session="$(mktemp -d)/cursor.json"
-python3 "$cli" notebook encounter --cursor-file "$session"
+python3 "$cli" notebook encounter
 ```
 
-Keep the cursor path for subsequent choices in the same encounter. For another
+Use the returned `cursor_file` path for subsequent choices in the same encounter. For another
 project, use the installed runtime from that worktree and run `notebook init`
 once. The [project notebook guide](docs/project/NOLLM_PROJECT_NOTEBOOK_GUIDE.md) covers
 starting a new project field, continuing an existing one, installation, evidence,
 revision and readback. The [long-term roadmap](docs/project/NOLLM_LONG_TERM_ROADMAP.md)
 records the user-confirmed goal that every project has its own maintained
-速记本. The current stage is [project-companion technical validation](docs/project/NOLLM_PROJECT_NOTEBOOK_VALIDATION_20261201.md), before wider harness integration.
+速记本. The [project companion v1 report](docs/project/NOLLM_PROJECT_COMPANION_V1.md) describes the implementation, self-maintenance and measured behavior of fresh readers.
 
 The [stored Surface formation direction](docs/project/NOLLM_STORED_SURFACE_FORMATION_20261123.md)
 addresses the user's 2026-11-23 correction: the first Surface should read compact
