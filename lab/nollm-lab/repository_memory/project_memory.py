@@ -867,18 +867,31 @@ def main(argv=None, *, default_field=None, notebook=False):
     elif args.op == "show":
         result = describe(args.field, args.id)
     elif args.op == "source":
-        snapshot = SourceSnapshot(args.snapshot) if args.snapshot is not None else None
-        if args.id is None:
-            commit = snapshot.revision(args.rev) if snapshot else _commit(args.repo, args.rev)
-            reference = f"{commit}:{args.at}"
-        else:
+        if args.id is not None:
             # A fixed version owns its sources, including after revision or movement.
-            statement = FileStatementStore(args.field).get(args.id)
+            try:
+                statement = FileStatementStore(args.field).get(args.id)
+            except FileNotFoundError:
+                if not notebook:
+                    raise
+                parser.error(f"no saved Statement version {args.id!r} in this notebook. For a candidate, "
+                             "run notebook encounter CANDIDATE_ID --cursor-file CURSOR_FILE with the "
+                             "existing cursor_file; use a locality items[].id with notebook source --id.")
             sources = _statement_provenance(statement)["sources"]
             if not 1 <= args.number <= len(sources):
                 raise IndexError(f"choose source 1..{len(sources)}")
             reference = sources[args.number - 1]
-        print(snapshot.excerpt(reference) if snapshot else excerpt(args.repo, reference))
+        try:
+            snapshot = SourceSnapshot(args.snapshot) if args.snapshot is not None else None
+            if args.id is None:
+                commit = snapshot.revision(args.rev) if snapshot else _commit(args.repo, args.rev)
+                reference = f"{commit}:{args.at}"
+            window = snapshot.excerpt(reference) if snapshot else excerpt(args.repo, reference)
+        except (ValueError, OSError) as error:
+            if notebook and args.id is not None:
+                parser.error(f"found Statement {args.id!r}; could not read its pinned source {reference!r}: {error}")
+            raise
+        print(window)
         return
     elif args.op == "walk":
         path = args.cursor_file
@@ -930,6 +943,10 @@ def main(argv=None, *, default_field=None, notebook=False):
             path = _save_encounter_cursor(path, result.pop("cursor"))
             if notebook:
                 result["cursor_file"] = str(path.absolute())
+                if result["kind"] in {"surface", "physical"}:
+                    result["select_hint"] = ("Run notebook encounter CANDIDATE_ID --cursor-file CURSOR_FILE "
+                                             "using a candidates[].id and this cursor_file. At locality, "
+                                             "use an items[].id for notebook source --id.")
                 if result["kind"] == "locality" and not result["write_prepared"]:
                     result["prepare_write_argv"] = [
                         sys.executable, str(Path(sys.argv[0]).resolve()), "notebook", "--project",

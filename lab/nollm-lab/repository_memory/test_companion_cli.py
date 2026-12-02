@@ -61,8 +61,15 @@ class CompanionCliTest(unittest.TestCase):
             return self.notebook("encounter", "--cursor-file", cursor, *args, **kwargs)
 
         candidate, = page["candidates"]
+        self.assertIn("notebook encounter CANDIDATE_ID", page["select_hint"])
+        missing_version = self.command("notebook", "source", "--id", candidate["id"], check=False)
+        self.assertEqual(missing_version.returncode, 2)
+        self.assertIn("no saved Statement version", missing_version.stderr)
+        self.assertIn("locality items[].id", missing_version.stderr)
+        self.assertNotIn("Traceback", missing_version.stderr)
         local = encounter(candidate["id"], cwd=self.repo)
         self.assertEqual(local["cursor_file"], page["cursor_file"])
+        self.assertNotIn("select_hint", local)
         self.assertFalse(local["write_prepared"])
         self.assertEqual(local["cells"], [])
         prepared = subprocess.run(local["prepare_write_argv"], cwd=self.root,
@@ -72,21 +79,29 @@ class CompanionCliTest(unittest.TestCase):
         self.assertTrue(local["write_prepared"])
         self.assertNotIn("prepare_write_argv", local)
         target = next(cell for cell in local["cells"] if cell["at_focus"])
-        result = encounter("--new", target["id"], "--id", "rule.v1", "--cite", "guide.txt#L1",
+        version_id = "surface:0:0:0"
+        result = encounter("--new", target["id"], "--id", version_id, "--cite", "guide.txt#L1",
                            body="Interpretation of the original rule.")
         self.assertEqual(result["cell"], local["entry"])
         self.assertFalse(cursor.exists())
         self.assertNotIn("cursor_file", result)
         self.assertEqual(self.notebook("init")["status"], "existing")
         page = encounter(cwd=self.repo)
+        self.assertIn("items[].id", page["select_hint"])
         reopened = encounter(page["candidates"][0]["id"], cwd=self.repo)
-        self.assertEqual((reopened["entry"], reopened["items"][0]["id"]), (local["entry"], "rule.v1"))
-        self.assertEqual(encounter("--recall", "rule.v1")["effect"], "recall")
+        self.assertEqual((reopened["entry"], reopened["items"][0]["id"]), (local["entry"], version_id))
+        self.assertEqual(encounter("--recall", version_id)["effect"], "recall")
         (self.repo / "guide.txt").write_text("Uncommitted edit.\n", encoding="utf-8")
-        pinned = self.command("notebook", "--project", self.repo, "source", "--id", "rule.v1",
+        pinned = self.command("notebook", "--project", self.repo, "source", "--id", version_id,
                               cwd=self.root).stdout
         self.assertEqual(source, pinned)
-        legacy = self.command("project", "--field", self.field, "show", "rule.v1")
+        for provider in ("--repo", "--snapshot"):
+            missing_source = self.command("notebook", "source", "--id", version_id, provider,
+                                          self.root / "absent source", check=False)
+            self.assertEqual(missing_source.returncode, 2)
+            self.assertIn("could not read its pinned source", missing_source.stderr)
+            self.assertNotIn("no saved Statement version", missing_source.stderr)
+        legacy = self.command("project", "--field", self.field, "show", version_id)
         self.assertEqual(json.loads(legacy.stdout)["sources"], [source.splitlines()[0]])
 
     def test_session_receipts_are_independent_and_failed_starts_leave_no_cursor(self):
