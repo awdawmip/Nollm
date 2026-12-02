@@ -14,11 +14,12 @@ Access 返回正文及固定来源。
 
 ## 打开持续使用的场
 
-先看项目指南中约定的场路径。项目使用 `sujiben/field` 时，可以从 Git 工作树的任意
-子目录使用 notebook。Codex 的项目级安装中，直接从项目根目录执行以下命令打开已有场。
+先看项目指南中约定的场路径。使用 `sujiben/field` 和 Codex 项目级安装时，
+从 Git 工作树根目录或任意子目录打开已有场：
 
 ```sh
-python3 .agents/skills/nollm-repository-memory/scripts/memory.py notebook encounter
+cli="$(git rev-parse --show-toplevel)/.agents/skills/nollm-repository-memory/scripts/memory.py"
+python3 "$cli" notebook encounter
 ```
 
 若项目确定要新建场，把末尾的 `encounter` 换为 `init`，然后执行回执的下一条命令。
@@ -52,7 +53,7 @@ cursor 文件。每个可继续的结果都会给出 `cursor_file` 的绝对路�
 cli='/absolute/path/to/nollm-repository-memory/scripts/memory.py'
 repo='/absolute/path/to/source-repository'
 field='/absolute/path/to/project-field'
-session='/tmp/nollm-encounter.json'
+session="$(mktemp -d)/cursor.json"
 python3 "$cli" project --field "$field" encounter --cursor-file "$session"
 ```
 

@@ -13,31 +13,34 @@ Nollm 自身的持续开发工作场名为[速记本](../../../sujiben/README.md
 
 ## 安装和开始
 
-需要 Python 3.11+ 和 Git。在 Nollm 仓库根目录执行：
+需要 Python 3.11+ 和 Git。从目标项目的根目录或任意子目录开始，把 `nollm`
+设为已有 Nollm checkout 的绝对路径。在这个项目中首次安装 Codex skill 并建立速记本：
 
 ```sh
-python3 lab/nollm-lab/repository_memory/install_skill.py --host codex
+nollm='/absolute/path/to/Nollm'
+skill="$(python3 "$nollm/lab/nollm-lab/repository_memory/install_skill.py" --host codex --scope repo)"
+cli="$skill/scripts/memory.py"
+python3 "$cli" notebook init
+python3 "$cli" notebook encounter
 ```
 
-安装器将运行时代码、使用说明和辅助参考放入新目录，工作场由调用方显式选择。
-速记本和 EM 研究场均独立于安装目录。也可用
-`--host claude|copilot|opencode`，或 `--dest /path/to/new/nollm-repository-memory`
-指定新目录；安装品可独立移动。更多宿主位置见 [HOSTS.md](HOSTS.md)。
-
-从实际安装位置运行，明确选择持续使用的项目场和源码仓库：
+`init` 将速记本放在目标项目的 `sujiben/field`，已有该场时返回 `existing`。
+已安装的项目在新 shell 中只需打开现有速记本，无需重新安装：
 
 ```sh
-cli='/path/to/nollm-repository-memory/scripts/memory.py'
-field='/path/to/project-field'
-repo='/path/to/source-repository'
-session='/tmp/nollm-encounter.json'
-python3 "$cli" project --field "$field" encounter --cursor-file "$session"
+cli="$(git rev-parse --show-toplevel)/.agents/skills/nollm-repository-memory/scripts/memory.py"
+python3 "$cli" notebook encounter
 ```
+
+每次首次打开都分配独立的临时游标。将回执中的绝对路径 `cursor_file` 赋给
+`session`，把本页所选候选的 `id` 赋给 `candidate_id`。同一次相遇继续使用这个游标。
+其他宿主、用户级和独立目录安装见 [HOSTS.md](HOSTS.md)；项目自定义场和便携来源见
+[项目速记本指南](../../../docs/project/NOLLM_PROJECT_NOTEBOOK_GUIDE.md)。
 
 阅读本页预览，以当前任务为依据选择本页候选，再继续观察：
 
 ```sh
-python3 "$cli" project --field "$field" encounter "$candidate_id" --cursor-file "$session"
+python3 "$cli" notebook encounter "$candidate_id" --cursor-file "$session"
 ```
 
 `surface` 页面展示聚合观察，`physical` 页面展示最终物理候选。选择一个物理入口后，
@@ -54,12 +57,11 @@ Surface 候选直接显示 `physical_cell`，选择后进入局部，无需再�
 
 ```sh
 python3 lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/memory.py \
-  project --field sujiben/field \
-  encounter --cursor-file /tmp/nollm-sujiben.json
+  notebook encounter
 ```
 
 场保留已有语义布局和来源；会话文件只保存可丢弃的导航状态。
-运行时代码升级后继续用 `--field` 打开原场，不从来源清单自动重建坐标。
+采用自定义场的项目用 `project --field "$field"` 替换示例中的 `notebook`，回源时显式传 `--repo "$repo"` 或 `--snapshot "$snapshot"`。升级后继续打开原场。
 
 ## 同一次相遇的读取与写入
 
@@ -77,16 +79,16 @@ python3 lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/m
 查询示例：
 
 ```sh
-python3 "$cli" project --field "$field" encounter --cursor-file "$session" --recall "$fact_id"
+python3 "$cli" notebook encounter --cursor-file "$session" --recall "$fact_id"
 ```
 
 写入示例；将位置、版本 ID、路径和行号换成实际读过的内容，正文从 stdin 传入：
 
 ```sh
-python3 "$cli" project --field "$field" encounter --cursor-file "$session" --prepare-write
+python3 "$cli" notebook encounter --cursor-file "$session" --prepare-write
 # 观察上条命令的 cells 后，选择实际位置。
-python3 "$cli" project --field "$field" encounter --cursor-file "$session" \
-  --new "$cell_id" --id reading.v1 --repo "$repo" --rev HEAD \
+python3 "$cli" notebook encounter --cursor-file "$session" \
+  --new "$cell_id" --id reading.v1 --rev HEAD \
   --cite 'src/reader.py#L10-L20' --cite 'tests/test_reader.py#L25-L40' < judgment.txt
 ```
 
@@ -106,9 +108,9 @@ python3 "$cli" project --field "$field" encounter --cursor-file "$session" \
 ## 回源、版本和持续维护
 
 ```sh
-python3 "$cli" project --field "$field" show "$statement_id"
-python3 "$cli" project --field "$field" source --id "$statement_id" --number 1 --repo "$repo"
-python3 "$cli" project --field "$field" links
+python3 "$cli" notebook show "$statement_id"
+python3 "$cli" notebook source --id "$statement_id" --number 1
+python3 "$cli" notebook links
 ```
 
 `show` 展开准确的表达版本和引用；`source` 返回固定 Git 提交的原文行。

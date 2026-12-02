@@ -588,7 +588,7 @@ def _recall_observed(field, cursor, target):
         found = next((item for item in locality["items"] if item["id"] == target), None)
         if found is None:
             raise ValueError("choose a current fact shown in this locality")
-        return found
+        return {**found, "observed_focus_path": locality["focus_path"]}
     handle = AtomHandle.from_mapping(observed["handle"])
     with CoreRuntime(field) as core, AccessRuntime(
         core, FileStatementStore(field), FileHandleStore(field)
@@ -604,6 +604,7 @@ def _recall_observed(field, cursor, target):
         if statement.content_utf8 != atom.payload_utf8:
             raise RuntimeError("evidence_payload_mismatch")
     item = {**_statement_description(statement, True), "cell": coords(handle.geometry_address),
+            "observed_focus_path": observed["focus_path"],
             "via": tuple(observed["via"]),
             "entry_path": ("coverage_down",) * (len(observed["focus_path"]) - 1) + tuple(observed["via"])}
     if cursor.get("compact"):

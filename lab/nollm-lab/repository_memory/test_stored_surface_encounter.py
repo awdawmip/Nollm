@@ -59,6 +59,46 @@ class StoredSurfaceEncounterTest(unittest.TestCase):
         self.assertTrue(any(path[0] == [-2, 15, 0] and len(path) == 3
                             for path in result["paths"]["beyond-empty"]))
 
+    def test_full_check_replays_convergent_paths_even_at_zero_recall_steps(self):
+        field = self.root / "convergent"
+        for identity, layer, q in (("upper", -2, 0), ("detail", 0, -1)):
+            save_statement(field, identity, identity, [SOURCE], (q, 0), None, layer=layer,
+                           write_policy_id=EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID)
+        expected_middles = {(-1, -1, 0), (-1, 0, -1), (-1, 0, 0)}
+        for steps in (0, 1):
+            with self.subTest(steps=steps):
+                config = {"surface_layers": [-2], "layers": [-2, -1, 0], "via": "downward",
+                          "steps": steps, "order": 0, "page_size": 8}
+                (field / "access/encounter.json").write_text(json.dumps(config))
+                result = check(field, full_traversal=True)
+                routes = result["paths"]["detail"]
+                self.assertEqual({tuple(path[1]) for path in routes}, expected_middles)
+                self.assertTrue(all(len(path) == 3 and path[0] == [-2, 0, 0] and path[-1] == [0, -1, 0]
+                                    for path in routes))
+                self.assertEqual(result["detail_paths"], 3)
+                self.assertEqual(result["entry_detail_pairs"], 1)
+                self.assertEqual(result["details_with_multiple_paths"], 1)
+                self.assertEqual(result["details_with_multiple_upper_entries"], 0)
+                self.assertEqual(result["details_with_multiple_paths_from_one_entry"], 1)
+
+    def test_full_check_does_not_count_lateral_recall_as_downward_descent(self):
+        field = self.root / "lateral"
+        for identity, layer, q in (("upper", -2, 0), ("outside", 0, 3)):
+            save_statement(field, identity, identity, [SOURCE], (q, 0), None, layer=layer,
+                           write_policy_id=EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID)
+        config = {"surface_layers": [-2], "layers": [-2, -1, 0], "via": "lateral",
+                  "steps": 1, "order": 0, "page_size": 8}
+        (field / "access/encounter.json").write_text(json.dumps(config))
+        page = encounter(field)
+        _, root = next(root_localities(field, page))
+        middle = encounter(field, cursor=root["cursor"], descend="cell:-1:1:0")
+        leaf = encounter(field, cursor=middle["cursor"], descend="cell:0:2:0")
+        outside, = leaf["items"]
+        self.assertEqual((outside["id"], outside["via"]), ("outside", ("lateral",)))
+        result = check(field, full_traversal=True)
+        self.assertEqual(result["missing_details"], ["outside"])
+        self.assertEqual(result["detail_paths"], 0)
+
     def test_layered_checker_replays_singleton_and_grouped_surface_entries(self):
         config = {"surface_layers": [-2], "layers": [-2, -1, 0], "via": "downward",
                   "steps": 1, "order": 0, "page_size": 8}

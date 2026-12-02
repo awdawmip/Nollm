@@ -2,6 +2,8 @@
 
 更新：2026-12-02（Asia/Shanghai）。适用：当前 repository-memory 原生 CLI 与其安装包，Python 3.11+。本指南支持[每项目一份速记本的长期目标](NOLLM_LONG_TERM_ROADMAP.md)，当前阶段是项目伴生记忆场技术验证。
 
+首次把速记本接入 Git 项目，可直接使用[安装、初始化与首屏命令](../../lab/nollm-lab/repository_memory/README.md#安装和开始)。
+
 ## 1. 先确定三个位置
 
 | 位置 | 含义 | 维护方式 |
@@ -163,6 +165,8 @@ python3 "$cli" notebook encounter --cursor-file "$session" --ascend
 ```
 
 `entry` 保持，`focus` 沿真实相邻 Coverage 移动。`--surface-layers` 选择物理入口层，`--layers` 选择可写层。`--via downward` 沿向下覆盖，`--via connected` 才在其传播模式中使用已有桥。参数与已持久配置共同决定实际行为；Nollm 本项目的三层设置见其速记本入口，不能当作所有新场的默认值。
+
+返回上层后仍可 `--recall` 本次见过的当前判断。结果的 `focus_path` 给出作出选择时的位置，`item.observed_focus_path` 保留最后一次见到该判断时走过的各个焦点，`item.via` 给出从当时焦点命中该判断的传播方式。比较两条路线时，各自用新的相遇游标，核对最终表达 ID 和固定来源。
 
 `--steps`、`--beam`、`--limit` 分别控制展开步数、每步候选和返回表达数；`--page-size` 的范围为 1–8。调整后先阅读新局部，再决定终结动作。`--pressure` 显式计算建议压力，`--no-pressure` 停止压力计算，`--read-only` 关闭写格准备；后者不是整个文件系统只读模式。
 

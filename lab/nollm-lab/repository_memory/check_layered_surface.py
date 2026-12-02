@@ -1,11 +1,13 @@
 """Read-only check of a physically formed Surface and its adjacent descent paths.
 
 The caller supplies the field and detail layer. This checks stored content and
-actual encounter paths; it does not choose semantic entries or measure answer
-quality. It uses only public Core/Access contracts and the shared encounter API.
+actual encounter paths. In full traversal each reported route ends with an
+explicit focus on the detail cell. Semantic entry choice and answer quality
+require separate evaluation. This uses public Core/Access contracts and the
+shared encounter API.
 """
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import sys
@@ -108,13 +110,16 @@ def check(field, detail_layer=0, *, full_traversal=False):
         while pending:
             page = pending.pop()
             focus = tuple(page["focus"])
-            if focus in visited:
-                continue
-            visited.add(focus)
+            if not full_traversal:
+                if focus in visited:
+                    continue
+                visited.add(focus)
             if page["entry"] != root:
                 raise ValueError("descent changed the original physical entry")
             for item in page["items"]:
                 if item["cell"][0] != detail_layer:
+                    continue
+                if full_traversal and item["cell"] != page["focus"]:
                     continue
                 if item["text"] != atoms[current[item["id"]]].payload_utf8:
                     raise ValueError("returned detail differs from its current stored body")
@@ -126,12 +131,15 @@ def check(field, detail_layer=0, *, full_traversal=False):
             if focus[0] >= (detail_layer if full_traversal else detail_layer-1):
                 continue
             for target in page["descent_candidates"]:
-                if full_traversal or target["native_atoms"]:
+                # Distinct prefixes can converge on one focus. Replay each in full
+                # mode, including empty intermediates. An empty leaf has no detail.
+                if target["native_atoms"] or (full_traversal and target["cell"][0] < detail_layer):
                     child = encounter(field,cursor=page["cursor"],descend=target["id"])
                     locality_sizes.append(visible_bytes(child))
                     pending.append(child)
     expected_details = {i for i,h in current.items() if h.geometry_address.layer == detail_layer}
     missing = sorted(expected_details-paths.keys())
+    paths_per_root = [Counter(tuple(route[0]) for route in routes) for routes in paths.values()]
     # Concrete witness: up support is not the inverse of the reading direction.
     upper, lower = address(-1,-11,9), address(0,-9,13)
     hit = next(m for m in expand_physical_coverage(upper,"coverage_down").members if m.target == lower)
@@ -146,7 +154,11 @@ def check(field, detail_layer=0, *, full_traversal=False):
         "surface_all_pages_visible_json_utf8_bytes":sum(visible_bytes(page) for page in pages),
         "first_surface_core_binding_reads":first_io,"layer_stats":dict(sorted(layer_stats.items())),
         "detail_statements":len(expected_details),"details_returned":len(paths),"missing_details":missing,
-        "details_with_multiple_upper_entries":sum(len({tuple(p[0]) for p in ps}) > 1 for ps in paths.values()),
+        "detail_paths": sum(len(routes) for routes in paths.values()),
+        "entry_detail_pairs": sum(len(counts) for counts in paths_per_root),
+        "details_with_multiple_paths": sum(len(routes) > 1 for routes in paths.values()),
+        "details_with_multiple_upper_entries": sum(len(counts) > 1 for counts in paths_per_root),
+        "details_with_multiple_paths_from_one_entry": sum(max(counts.values()) > 1 for counts in paths_per_root),
         "paths":dict(paths),"roots":roots,"existing_bridges":bridges,
         "locality_visible_json_max_bytes":max(locality_sizes,default=0),
         "down_not_reverse_up_witness":{"upper":coords(upper),"lower":coords(lower),"down_hits":hit.hit_count,
@@ -161,7 +173,7 @@ def main():
     parser.add_argument("--detail-layer",type=int,default=0)
     parser.add_argument("--full-traversal", action="store_true",
                         help="check all Surface pages and follow displayed downward cells, including empty "
-                             "intermediate cells, through the detail layer (more encounters)")
+                             "intermediate cells. Replay each convergent path to its detail focus (more encounters)")
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     result=check(args.field,args.detail_layer,full_traversal=args.full_traversal)
