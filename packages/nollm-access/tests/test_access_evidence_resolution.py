@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from nollm_access import AccessRecallRequest, AccessRuntime, FileEvidenceStore, FileHandleStore, MemoryStatement
 from nollm_core import CoreRuntime, GeometryAddress, MemoryAtom, RecallBudget
 
@@ -41,14 +43,15 @@ def test_recall_resolves_a_mixed_neighborhood_in_one_registry_read(tmp_path, mon
         request = AccessRecallRequest("both", entry_cells=(cell,), allowed_kernels=("lateral",),
                                       budget=RecallBudget(1, 8, 0, 1, 0, 8))
         calls = 0
-        decode = FileHandleStore._decode
+        read_bytes = Path.read_bytes
 
-        def count_decodes(payload):
+        def count_registry_reads(path):
             nonlocal calls
-            calls += 1
-            return decode(payload)
+            if path == handles.path:
+                calls += 1
+            return read_bytes(path)
 
-        monkeypatch.setattr(FileHandleStore, "_decode", staticmethod(count_decodes))
+        monkeypatch.setattr(Path, "read_bytes", count_registry_reads)
         result = access.recall(request)
         assert calls == 1
         assert [(x.statement_id, x.evidence_utf8) for x in result.items] == [("bound", "body"), ("", None)]
@@ -57,5 +60,6 @@ def test_recall_resolves_a_mixed_neighborhood_in_one_registry_read(tmp_path, mon
 
         handles.path.write_bytes(b"broken")
         assert access.recall(AccessRecallRequest("empty", entry_cells=(empty,))).items == ()
+        assert calls == 1
         with pytest.raises(ValueError):
             access.recall(request)

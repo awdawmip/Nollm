@@ -162,12 +162,22 @@ def test_candidate_rejection_and_frontier_failure_leave_no_statement(tmp_path, m
 @pytest.mark.parametrize("failure_owner", ["core", "handle"])
 def test_core_and_handle_failures_roll_back_without_orphan(tmp_path, monkeypatch, failure_owner):
     if failure_owner == "core":
-        monkeypatch.setattr(CoreRuntime, "put", lambda *_args: (_ for _ in ()).throw(OSError("core failure")))
+        owner, operation = CoreRuntime, "apply_batch"
     else:
-        monkeypatch.setattr(FileHandleStore, "put", lambda *_args: (_ for _ in ()).throw(OSError("handle failure")))
+        owner, operation = FileHandleStore, "replace_handles"
+    write = getattr(owner, operation)
+
+    def fail_after_write(*args, **kwargs):
+        monkeypatch.setattr(owner, operation, write)
+        write(*args, **kwargs)
+        raise OSError(f"{failure_owner} failure")
+
+    monkeypatch.setattr(owner, operation, fail_after_write)
     with AccessMemoryLoop(tmp_path) as loop:
         with pytest.raises(OSError, match=f"{failure_owner} failure"):
             apply(loop, "failed", "failed", "expand_surface", "placement:expand:0")
     assert not FileStatementStore(tmp_path).exists("failed")
+    with pytest.raises(KeyError):
+        FileHandleStore(tmp_path).get("failed")
     with CoreRuntime(tmp_path) as core:
         assert core.placement_count() == 0
