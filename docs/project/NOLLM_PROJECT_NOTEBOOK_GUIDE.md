@@ -207,6 +207,15 @@ python3 lab/nollm-lab/repository_memory/run_project_notebook_tests.py
 
 测试覆盖临时安装、新场首写、支持与修订、历史和固定来源、运行时替换、同入口相邻下降、分页、两项目隔离及不同工作目录下续接，输出本次实际结果。它使用临时项目和场，不写活跃 `sujiben/field`。这些工程测试与真实 Codex 的技能发现、语义选择和完整任务表现分别报告。
 
+对已形成的多页场，可以在 Nollm checkout 中检查所有 Surface 页和相邻读法：
+
+```sh
+python3 lab/nollm-lab/repository_memory/check_layered_surface.py \
+  --field "$repo/sujiben/field" --full-traversal --output "$(mktemp)"
+```
+
+这项检查逐页比对上层实际保存的正文，沿当前相遇显示的下降候选一直走到详情层，包括途中为空的格。输出列出各页宽度、缺失的详情和证实过的物理入口。默认模式仍单独检验“上层完整正文能在一页显示”的约定。
+
 每次实验记录实际 runtime 提交、field 输入、来源提交、环境、命令和输出。验证新建或重开、真实入口选择、逐层读、回源、新增或修订、同入口回读、旧版本及必要旧入口。两个项目或会话的隔离、搬迁和升级在对应操作发生时验证。
 
 语义实验按[现有测试—优化计划](tasks/NOLLM_TEST_OPTIMIZATION_PLAN_20261128.md)区分形成、导航、预算内返回、来源和回答。固定同内容比较与从原文形成的新任务分别报告；真正的独立读者使用未见答案或坐标的上下文。已知题目用于优化后转为开发回归。
