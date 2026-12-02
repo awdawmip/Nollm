@@ -15,13 +15,19 @@
 | `nollm.notebook-boundaries` | v2 → v3 | 说明项目路径、实际文件行和按不可变版本直接回源 |
 | `nollm.adapter` | v6 → v7 | 补充日常入口、终态游标的场绑定和写前核对引用窗口 |
 
-换新进程和游标后，首屏显示完整新判断。选回原物理入口，在局部读到新的中层判断，下降后读到两项新详情及原有安装判断。四个旧版本都能用 `show` 打开，显示 `current: false`，其第一项来源仍可读取。四个新版本均为 current，14 条引用逐项用 `notebook source --id ... --number ...` 展开，共 10 个不同的固定窗口。
+换新进程和游标后，首屏显示完整新判断。选回原物理入口，在局部读到新的中层判断，下降后读到两项新详情及原有安装判断。四个旧版本都能用 `show` 打开，显示 `current: false`，其第一项来源仍可读取。该次写入后的四个新版本均为 current，14 条引用逐项用 `notebook source --id ... --number ...` 展开，共 10 个不同的固定窗口。
+
+## 两次实测反馈的增量维护
+
+在 `20c0146` 上，从子目录运行首个 `notebook encounter`，直接收到八条预览及独立的绝对游标路径。续接原入口并下降后，工具给出绑定本项目与游标的 `prepare_write_argv`。从另一工作目录执行返回的参数，所得入口、焦点和游标相同，显示 16 个可写格。先在副本验证，再在原场把已遇到的 `nollm.adapter.v7` 修订为 v8。再次开新相遇从原入口实际召回 v8，旧 v7 可打开，v8 的六项固定来源可读取。[会话返回实现](https://github.com/awdawmip/Nollm/blob/20c0146542161818f59c8b3298d250e34efdb3b1/lab/nollm-lab/repository_memory/project_memory.py#L921-L946)
+
+从“正文、绑定、几何一起恢复”进入 L−2(0,0)，沿已显示的覆盖下降至 L−1(0,1)，遇到 `nollm.core-commit.v4`。复跑单条、批量以及带 provenance 的 junction 放置故障用例，四项通过。未知提交保留原文，junction 同时保留本次来源；确认回滚时仅清理新捕获项。原判断针对条件写仍成立，这次用 `--reuse` 加上独立支持表达 `nollm.core-commit.placement-support.v1`，三个固定窗口均已回源。原 v4 继续占用原格并保持 current。[固定故障注入用例](https://github.com/awdawmip/Nollm/blob/a6ffd95820dc1cb2404ce954ccfab1650c036171/packages/nollm-access/tests/test_recall_lens_contract.py#L73-L110)
 
 ## 全场回放结果
 
 | 指标 | 修订前 | 修订后 |
 |---|---:|---:|
-| 不可变版本 | 86 | 90，原 86 份内容字节保持 |
+| 不可变表达版本（含支持） | 86 | 首批后 90，增量维护后 92，前序字节保留 |
 | 上层／条件／详情的当前判断 | 8／12／23 | 8／12／23 |
 | 占用格／桥 | 41／2 | 41／2 |
 | 首屏正文 UTF-8 字节 | 401 | 398 |
