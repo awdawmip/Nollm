@@ -102,6 +102,8 @@ python3 "$cli" notebook source --id "$statement_id" --number 1
 
 `--number` 选择该版本的第几个来源。`current: true` 表示当前绑定，不表示已针对最新源码重新审核。
 
+紧凑局部中的 `sources_truncated: true` 表示当前只展示了第一处引用。`source_count` 给出总数。先用 `notebook show "$statement_id"` 看这一版本的全部文件和行窗，再按需打开相应的 `--number`。
+
 形成首条理解时，先阅读实际来源窗口。下面的路径和行号必须换成项目中的真实窗口：
 
 ```sh
@@ -167,6 +169,8 @@ python3 "$cli" notebook encounter --cursor-file "$session" --ascend
 `entry` 保持，`focus` 沿真实相邻 Coverage 移动。`--surface-layers` 选择物理入口层，`--layers` 选择可写层。`--via downward` 沿向下覆盖，`--via connected` 才在其传播模式中使用已有桥。参数与已持久配置共同决定实际行为；Nollm 本项目的三层设置见其速记本入口，不能当作所有新场的默认值。
 
 返回上层后仍可 `--recall` 本次见过的当前判断。结果的 `focus_path` 给出作出选择时的位置，`item.observed_focus_path` 保留最后一次见到该判断时走过的各个焦点，`item.via` 给出从当时焦点命中该判断的传播方式。比较两条路线时，各自用新的相遇游标，核对最终表达 ID 和固定来源。
+
+首屏有两个看起来都合理的入口时，可以分别打开，各保留一个游标。先比较两个局部已经展示的判断和成立条件，再从更相关的一处下降。这样会多读一个局部，适用于一次选择仍难区分两条路线的任务。
 
 `--steps`、`--beam`、`--limit` 分别控制展开步数、每步候选和返回表达数；`--page-size` 的范围为 1–8。调整后先阅读新局部，再决定终结动作。`--pressure` 显式计算建议压力，`--no-pressure` 停止压力计算，`--read-only` 关闭写格准备；后者不是整个文件系统只读模式。
 

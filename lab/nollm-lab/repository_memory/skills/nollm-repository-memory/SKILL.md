@@ -76,6 +76,10 @@ python3 "$cli" project --field "$field" encounter "$candidate_id" --cursor-file 
 根据其中的正文、来源和可用位置作语义决定。运行脚本的助手就是 Host；程序不会
 按任务词、文件名、来源重合或固定分数替你选择。
 
+若两个入口都符合问题，分别用独立游标进入，比较两处实际展示的条件，再选择下一步。
+遇到 `sources_truncated: true` 时，用 `notebook show STATEMENT_ID` 查看全部引用，
+再按文件和行窗选择 `notebook source --id STATEMENT_ID --number N`。
+
 不传新选择会恢复当前页或同一个局部。`--restart` 重新开始一次观察。
 会话文件只保留临时导航和入口参数，可丢弃；它不是长期的“问题→位置”路由。
 新场从原点种子开始，先选择这个物理候选，再在局部页面选择新位置。
