@@ -1,0 +1,37 @@
+# 项目伴生版本怎样用自己的速记本开发
+
+2026-12-02，起点为 PR #8 的 `e5cc2c3`。项目场已有 86 个不可变表达版本。开发前在其副本打开原生 Surface，从八条实际预览中选择“运行时可替换，工作场与源码各自保留。”，进入 L−2(2,1)，再沿显示的覆盖下降到 L−1(3,0)。现场读到运行时、项目场和固定原文各自维护的判断。原文说明安装器复制运行时，显式部署器另外打包场和固定来源。本版据此把日常入口加在共享 CLI 上，用已有的项目场继续工作。[当时回读的便携部署依据](https://github.com/awdawmip/Nollm/blob/a30dafca126b2b533ee86868cab10d1bc7e5e51a/docs/project/NOLLM_PORTABLE_DEPLOYMENT_20261125.md#L5-L24)
+
+原有逐层检查程序在同一份场上报 `KeyError: 'candidates'`。实际选中单成员时，原生 CLI 已直接返回局部。检查程序改为按每次返回的菜单或局部继续，单成员和多成员各有回归覆盖。修复后，在修改场之前即从原有入口读到了全部 23 条详情。[固定检查实现](https://github.com/awdawmip/Nollm/blob/952a942b338a85ea2d2da575ead0962c4974b628/lab/nollm-lab/repository_memory/check_layered_surface.py)
+
+## 在同一场维护本版判断
+
+项目入口、源码窗口和测试固定在实现提交 `952a942b338a85ea2d2da575ead0962c4974b628`。从已观察的局部选了四条受影响的判断，先在副本执行原位修订并回读。随后从仓库子目录使用 `notebook encounter` 打开活跃场，重新选择同一物理入口和相邻条件格，以一次 `--reorganize` 提交四条修订，返回 `committed`。[项目用法](https://github.com/awdawmip/Nollm/blob/952a942b338a85ea2d2da575ead0962c4974b628/docs/project/NOLLM_PROJECT_NOTEBOOK_GUIDE.md#L61-L89)
+
+| 实际修订的判断 | 版本 | 改动 |
+|---|---|---|
+| `nollm.formed.-2.runtime` | v1 → v2 | 首屏存入“项目自带速记本，共用运行时可更换。” |
+| `nollm.formed.-1.runtime-field` | v2 → v3 | 区分新场初始化、既有场接续与便携原文 |
+| `nollm.notebook-boundaries` | v2 → v3 | 说明项目路径、实际文件行和按不可变版本直接回源 |
+| `nollm.adapter` | v6 → v7 | 补充日常入口、终态游标的场绑定和写前核对引用窗口 |
+
+换新进程和游标后，首屏显示完整新判断。选回原物理入口，在局部读到新的中层判断，下降后读到两项新详情及原有安装判断。四个旧版本都能用 `show` 打开，显示 `current: false`，其第一项来源仍可读取。四个新版本均为 current，14 条引用逐项用 `notebook source --id ... --number ...` 展开，共 10 个不同的固定窗口。
+
+## 全场回放结果
+
+| 指标 | 修订前 | 修订后 |
+|---|---:|---:|
+| 不可变版本 | 86 | 90，原 86 份内容字节保持 |
+| 上层／条件／详情的当前判断 | 8／12／23 | 8／12／23 |
+| 占用格／桥 | 41／2 | 41／2 |
+| 首屏正文 UTF-8 字节 | 401 | 398 |
+| 向下读到的详情 | 23／23 | 23／23 |
+
+逐项比较前后实际回读路径，把旧版本 ID 对应到新版本后，23 条详情的 69 条相邻物理路径全部保留。19 条详情可由多个上层入口进入。这项回放检查已存正文与物理可达性。新读者自主选择和回答的表现由独立实验记录。
+
+在仓库根目录执行以下命令即可复查当前场，详细结果写入临时文件。
+
+```sh
+python3 lab/nollm-lab/repository_memory/check_layered_surface.py \
+  --field sujiben/field --output "$(mktemp)"
+```
