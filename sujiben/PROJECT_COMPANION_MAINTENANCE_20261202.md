@@ -27,11 +27,17 @@
 
 先在副本验证，再分别从 L−2(0,0) 与 L−2(2,1) 修订已遇到的中层 `versions-commit.v3` 和详情 `adapter.v8`，形成 v4 与 v9。新游标从相同入口显式召回两条新判断。两项旧版的正文仍然可读，新旧四版共 24 项引用逐项回源。原有 92 份表达保留。底层 `core-commit.v4` 继续描述 AccessRuntime 自身的恢复语义。[普通 CLI 的恢复条件](https://github.com/awdawmip/Nollm/blob/2c0715d7d210c1443ece6cfe768a841a0c84ba11/docs/project/NOLLM_PROJECT_NOTEBOOK_GUIDE.md#L175-L181)
 
+## 在多条真实路径上修订导航判断
+
+从“同一入口逐层展开，桥由Host明示。”进入 L−2(0,−1)，经 L−1(−1,0) 读到 `nollm.navigation.v3`。其中“涉及事实或格的终态会重新展开当前局部”已不能准确描述召回。现在 `recall` 会核对游标中已见句柄的当前版本和正文。游标没有该项观察时才重开局部查找。返回上层后终结，可以分别读出作决定时的位置和最后一次见到该判断时的位置。[实现与回退分支](https://github.com/awdawmip/Nollm/blob/4a305a319bf586ab3d1c53f955d90c8e92f3a1fb/lab/nollm-lab/repository_memory/project_memory.py#L582-L611)
+
+先在副本原位修订，再从仓库场的相同入口把这条详情更新为 v4。四个新游标分别从三个原有首屏入口出发，其中两条路线从同根经不同中间格抵达同一详情。每次显式走到详情，再返回上一层召回，四次均取得同一 v4，结果分别保留本次决定路径与原观察路径。旧 v3 的五项引用和新 v4 的八项引用均与各自固定 Git 行窗逐字节相符。原 94 份不可变表达完整保留。[固定用例](https://github.com/awdawmip/Nollm/blob/4a305a319bf586ab3d1c53f955d90c8e92f3a1fb/lab/nollm-lab/repository_memory/test_encounter_local_cost.py#L115-L129)
+
 ## 全场回放结果
 
 | 指标 | 修订前 | 修订后 |
 |---|---:|---:|
-| 不可变表达版本（含支持） | 86 | 首批后 90，后两次维护分别达 92、94，前序字节保留 |
+| 不可变表达版本（含支持） | 86 | 各轮依次达 90、92、94、95，前序字节保留 |
 | 上层／条件／详情的当前判断 | 8／12／23 | 8／12／23 |
 | 占用格／桥 | 41／2 | 41／2 |
 | 首屏正文 UTF-8 字节 | 401 | 398 |
@@ -39,9 +45,11 @@
 
 逐项比较前后实际回读路径，把旧版本 ID 对应到新版本后，23 条详情的 69 条相邻物理路径全部保留。19 条详情可由多个上层入口进入。这项回放检查已存正文与物理可达性。新读者自主选择和回答的表现由独立实验记录。
 
+改用完整逐格遍历后，23 条详情共有 99 条实际走到终点的下降路径，形成 56 对首屏入口和详情。把旧 v3 对应到新 v4，修订前后的 99 条路径逐一相同。[完整遍历实现](https://github.com/awdawmip/Nollm/blob/4a305a319bf586ab3d1c53f955d90c8e92f3a1fb/lab/nollm-lab/repository_memory/check_layered_surface.py#L108-L142)
+
 在仓库根目录执行以下命令即可复查当前场，详细结果写入临时文件。
 
 ```sh
 python3 lab/nollm-lab/repository_memory/check_layered_surface.py \
-  --field sujiben/field --output "$(mktemp)"
+  --field sujiben/field --full-traversal --output "$(mktemp)"
 ```

@@ -19,7 +19,7 @@ python3 lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/m
 读取计入当前预算；选定物理入口后清除临时页历史。`--page-size` 的范围为1–8。
 升级前未记录页历史的游标，需要重新开始相遇观察。
 
-当前场已形成三层：L−2 保存8条完整短判断，共398 UTF-8字节；L−1 保存12条条件和使用关系，共2,394字节；L0 保留23条详细判断，共22,767字节。默认入口只展示 L−2，选择一个物理入口后先展开相邻 L−1，再按实际显示的 `descent_candidates` 选择下一观察位置。下面的 `CELL_ID` 必须替换为本次实际显示的格 ID：
+当前场已形成三层：L−2 保存8条完整短判断，共398 UTF-8字节；L−1 保存12条条件和使用关系，共2,394字节；L0 保留23条详细判断，共22,658字节。默认入口只展示 L−2，选择一个物理入口后先展开相邻 L−1，再按实际显示的 `descent_candidates` 选择下一观察位置。下面的 `CELL_ID` 必须替换为本次实际显示的格 ID：
 
 ```bash
 python3 lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/memory.py \
