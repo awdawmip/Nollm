@@ -3,8 +3,10 @@ import argparse
 from dataclasses import asdict
 from itertools import islice
 import json
+import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 
 from nollm_access import (
     ACTIVE_SEMANTIC_WRITE_POLICY_ID, EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID,
@@ -18,7 +20,7 @@ from nollm_core import (
 
 from coverage_cli import address, coords, require_field, surface
 from repo_notes import _commit, _git
-from source_snapshot import SourceSnapshot
+from source_snapshot import SourceSnapshot, split_reference
 
 
 SCOPE = PhysicalFieldScope("default_dream_v1", "default", (0,), 0)
@@ -106,9 +108,13 @@ def describe(field, note_id):
 
 
 def _statement_description(statement, current):
+    return {"id": statement.statement_id, "text": statement.content_utf8, "current": current,
+            **_statement_provenance(statement)}
+
+
+def _statement_provenance(statement):
     sources = [statement.source_handle]
-    result = {"id": statement.statement_id, "text": statement.content_utf8, "sources": sources,
-              "current": current}
+    result = {"sources": sources}
     for ref in statement.context_refs:
         if ref.startswith("revises:"):
             result["revises"] = ref.removeprefix("revises:")
@@ -163,11 +169,10 @@ def excerpt(repo, reference, *, snapshot=None):
         if repo is not None:
             raise ValueError("choose one source provider: Git repo or snapshot")
         return SourceSnapshot(snapshot).excerpt(reference)
-    blob, fragment = reference.rsplit("#L", 1)
-    start, _, end = fragment.partition("-L")
-    first, last = int(start), int(end or start)
-    lines = _git(repo, "show", blob).decode("utf-8").splitlines()
-    if not 1 <= first <= last <= len(lines):
+    commit, path, first, last = split_reference(reference, portable=False)
+    # `git show` can render a directory listing as invented evidence lines.
+    lines = _git(repo, "cat-file", "blob", f"{commit}:{path}").decode("utf-8").splitlines()
+    if last > len(lines):
         raise ValueError(f"line window outside source: {reference} ({len(lines)} lines)")
     return "\n".join([reference, *(f"{n}\t{lines[n-1]}" for n in range(first, last + 1))])
 
@@ -656,11 +661,65 @@ def _surface_width(value):
     raise argparse.ArgumentTypeError(f"choose a Surface page size from 1 to {RECALL_SURFACE_BUDGET.page_size}")
 
 
-def main(argv=None, *, default_field=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--field", type=Path, default=default_field, required=default_field is None,
-                        help="native workspace (explicit for project memory)")
+def _worktree_root(directory):
+    top = _git(directory, "rev-parse", "--show-toplevel")
+    return Path(os.fsdecode(top.removesuffix(b"\n").removesuffix(b"\r"))).resolve()
+
+
+def _notebook_locations(project):
+    if project is None:
+        try:
+            project = _worktree_root(Path.cwd())
+        except (OSError, ValueError) as error:
+            raise ValueError("open a Git worktree or supply --project DIR before the command") from error
+    project = project.resolve(strict=True)
+    if not project.is_dir():
+        raise ValueError(f"project directory required: {project}")
+    field = project / "sujiben" / "field"
+    if not field.resolve().is_relative_to(project):
+        raise ValueError("project field resolves outside its root; select that field using project --field")
+    return project, field
+
+
+def _init_notebook(project, field):
+    status = "existing"
+    if not field.exists() and not field.is_symlink():
+        field.parent.mkdir(exist_ok=True)
+        with TemporaryDirectory(prefix=".nollm-init-", dir=field.parent) as staging:
+            fresh = Path(staging) / "field"
+            with CoreRuntime(fresh):
+                pass
+            # Publish the complete nonempty directory. If another initializer
+            # won the rename, verify its published state below.
+            try:
+                fresh.rename(field)
+            except OSError:
+                if not field.exists():
+                    raise
+            else:
+                status = "created"
+    require_field(field)
+    if status == "existing":
+        _storage_components(field)
+    return {"status": status, "project": str(project), "field": str(field),
+            "next": ["notebook", "--project", str(project), "encounter", "--cursor-file", "SESSION"]}
+
+
+def main(argv=None, *, default_field=None, notebook=False):
+    parser = argparse.ArgumentParser(
+        prog=f"{Path(sys.argv[0]).name} notebook" if notebook else None,
+        description=("Use the current project's sujiben/field. Start with init, then "
+                     "encounter --cursor-file SESSION." if notebook else __doc__))
+    if notebook:
+        parser.add_argument("--project", type=Path, help="existing project root (default: current Git worktree root)")
+    else:
+        parser.add_argument("--field", type=Path, default=default_field, required=default_field is None,
+                            help="native workspace (explicit for project memory)")
     commands = parser.add_subparsers(dest="op", required=True)
+    if notebook:
+        commands.add_parser("init", help="initialize or keep the native field, then encounter --cursor-file SESSION",
+                            description="Initialize an empty notebook or keep the existing field. "
+                                        "Next use encounter --cursor-file SESSION to choose an entry.")
     browse = commands.add_parser("walk", help="observe a Surface page; selecting a physical candidate recalls its neighborhood")
     browse.add_argument("choices", nargs="*", help="successive candidate ids shown on pages, or next")
     browse.add_argument("--order", type=int, help="initial aggregation order; default: Access budget")
@@ -751,12 +810,33 @@ def main(argv=None, *, default_field=None):
     placement.add_argument("--reuse", help="ID of the current judgment supported by this new expression")
     write.add_argument("--cite", action="append", required=True, help="PATH#Lfirst-Llast (repeatable)")
     for command in (source, write):
-        provider = command.add_mutually_exclusive_group(required=True)
+        provider = command.add_mutually_exclusive_group(required=not notebook)
         provider.add_argument("--repo", type=Path, help="the source Git checkout paired with this field")
         provider.add_argument("--snapshot", type=Path, help="fixed portable source snapshot paired with this field")
         command.add_argument("--rev", default="HEAD", help="source revision for a new citation or direct --at window")
 
     args = parser.parse_args(argv)
+    if notebook:
+        try:
+            project, args.field = _notebook_locations(args.project)
+            if args.op == "init":
+                print(json.dumps(_init_notebook(project, args.field), ensure_ascii=False, indent=2))
+                return
+            if not args.field.exists():
+                raise ValueError(f"no project notebook at {args.field}; run notebook init in the intended project")
+            require_field(args.field)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        needs_source = args.op in {"save", "source"} or (args.op == "encounter" and args.cite)
+        if needs_source and args.repo is None and args.snapshot is None:
+            if args.project is not None:
+                try:
+                    source_root = _worktree_root(project)
+                except (OSError, ValueError):
+                    source_root = None
+                if source_root != project:
+                    parser.error("this project is not a Git worktree root; select its --repo or --snapshot")
+            args.repo = project
     if args.op == "save":
         result = save(args.field, args.repo, args.rev, args.id, sys.stdin.read().strip(),
                       args.cite, args.at, args.revise, args.reuse, layer=args.layer,
@@ -771,7 +851,9 @@ def main(argv=None, *, default_field=None):
             commit = snapshot.revision(args.rev) if snapshot else _commit(args.repo, args.rev)
             reference = f"{commit}:{args.at}"
         else:
-            sources = describe(args.field, args.id)["sources"]
+            # A fixed version owns its sources, including after revision or movement.
+            statement = FileStatementStore(args.field).get(args.id)
+            sources = _statement_provenance(statement)["sources"]
             if not 1 <= args.number <= len(sources):
                 raise IndexError(f"choose source 1..{len(sources)}")
             reference = sources[args.number - 1]

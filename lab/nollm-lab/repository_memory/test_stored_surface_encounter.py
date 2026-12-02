@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from check_layered_surface import check, root_localities
 from install_skill import install
 from nollm_access import EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID, FileStatementStore
 from nollm_core import CoreRuntime
@@ -38,6 +39,20 @@ class StoredSurfaceEncounterTest(unittest.TestCase):
             candidate, = page["candidates"]
             page = encounter(self.field, [candidate["id"]], cursor=page["cursor"])
         return page
+
+    def test_layered_checker_replays_singleton_and_grouped_surface_entries(self):
+        config = {"surface_layers": [-2], "layers": [-2, -1, 0], "via": "downward",
+                  "steps": 1, "order": 0, "page_size": 8}
+        (self.field / "access/encounter.json").write_text(json.dumps(config))
+        result = check(self.field)
+        self.assertEqual([root["entry"] for root in result["roots"]], [[-2, 0, 0]])
+        self.assertEqual(result["missing_details"], [])
+        self.assertIn([[-2, 0, 0], [-1, 0, 0], [0, 0, 0]], result["paths"]["evidence"])
+
+        menu = encounter(self.field, surface_layers=(-2, -1))
+        self.assertTrue(any(c["source_cells"] > 1 for c in menu["candidates"]))
+        roots = {tuple(page["entry"]) for _, page in root_localities(self.field, menu)}
+        self.assertEqual(roots, {(-2, 0, 0), (-1, 0, 0)})
 
     def test_surface_reads_only_stored_upper_body_and_descent_reads_next_focus(self):
         reads = []

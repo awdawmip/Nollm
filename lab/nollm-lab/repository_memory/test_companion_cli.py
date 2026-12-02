@@ -1,0 +1,124 @@
+"""Exercise the installed project-relative entry in fresh CLI processes."""
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+from install_skill import install
+from test_portable_deployment import snapshot
+
+
+class CompanionCliTest(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.cli = install(self.root / "installed runtime") / "scripts/memory.py"
+        self.repo = self.root / "project"
+        self.nested = self.repo / "src"
+        self.nested.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        self.field = self.repo / "sujiben/field"
+        self.cursor = self.root / "session.json"
+
+    def command(self, *args, cwd=None, body=None, check=True):
+        return subprocess.run([sys.executable, "-I", str(self.cli), *map(str, args)],
+                              cwd=cwd or self.nested, input=body, text=True,
+                              capture_output=True, check=check)
+
+    def notebook(self, *args, **kwargs):
+        return json.loads(self.command("notebook", *args, **kwargs).stdout)
+
+    def test_installed_worktree_discovery_first_write_restart_and_source(self):
+        (self.repo / "guide.txt").write_text("Original rule.\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.repo), "add", "guide.txt"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=Test", "-c",
+                        "user.email=test@example.invalid", "-c", "commit.gpgSign=false",
+                        "commit", "-qm", "rule"], check=True)
+
+        missing = self.command("notebook", "encounter", "--cursor-file", self.cursor, check=False)
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn("notebook init", missing.stderr)
+        self.assertFalse(self.field.parent.exists())
+        self.assertFalse(self.cursor.exists())
+        receipt = self.notebook("init")
+        self.assertEqual((receipt["status"], receipt["field"]), ("created", str(self.field)))
+        self.assertEqual(receipt["next"][:-1],
+                         ["notebook", "--project", str(self.repo), "encounter", "--cursor-file"])
+        source = self.command("notebook", "source", "--at", "guide.txt#L1").stdout
+        self.assertIn("1\tOriginal rule.", source)
+
+        def encounter(*args, **kwargs):
+            return self.notebook("encounter", "--cursor-file", self.cursor, *args, **kwargs)
+
+        page = encounter("--prepare-write")
+        candidate, = page["candidates"]
+        local = encounter(candidate["id"])
+        target = next(cell for cell in local["cells"] if cell["at_focus"])
+        result = encounter("--new", target["id"], "--id", "rule.v1", "--cite", "guide.txt#L1",
+                           body="Interpretation of the original rule.")
+        self.assertEqual(result["cell"], local["entry"])
+        self.assertFalse(self.cursor.exists())
+        self.assertEqual(self.notebook("init")["status"], "existing")
+        page = encounter(cwd=self.repo)
+        reopened = encounter(page["candidates"][0]["id"], cwd=self.repo)
+        self.assertEqual((reopened["entry"], reopened["items"][0]["id"]), (local["entry"], "rule.v1"))
+        self.assertEqual(encounter("--recall", "rule.v1")["effect"], "recall")
+        (self.repo / "guide.txt").write_text("Uncommitted edit.\n", encoding="utf-8")
+        pinned = self.command("notebook", "--project", self.repo, "source", "--id", "rule.v1",
+                              cwd=self.root).stdout
+        self.assertEqual(source, pinned)
+        legacy = self.command("project", "--field", self.field, "show", "rule.v1")
+        self.assertEqual(json.loads(legacy.stdout)["sources"], [source.splitlines()[0]])
+
+    def test_keeps_existing_native_field_and_refuses_partial_or_unknown_location(self):
+        self.command("project", "--field", self.field, "encounter", "--cursor-file", self.cursor)
+        before = {p: p.read_bytes() for p in self.field.rglob("*") if p.is_file()}
+        self.assertEqual(self.notebook("init")["status"], "existing")
+        self.assertEqual(before, {p: p.read_bytes() for p in self.field.rglob("*") if p.is_file()})
+        other = self.root / "other"
+        field = other / "sujiben/field"
+        field.mkdir(parents=True)
+        marker = field / "other content"
+        marker.write_bytes(b"keep")
+        for op in (["init"], ["encounter", "--cursor-file", self.cursor]):
+            failure = self.command("notebook", "--project", other, *op, check=False)
+            self.assertEqual(failure.returncode, 2)
+            self.assertIn("native Core state missing", failure.stderr)
+        self.assertEqual([marker], list(field.iterdir()))
+        self.assertEqual(marker.read_bytes(), b"keep")
+        typo = self.root / "typo"
+        self.assertEqual(self.command("notebook", "--project", typo, "init", check=False).returncode, 2)
+        self.assertFalse(typo.exists())
+
+    def test_parallel_init_publishes_one_complete_field(self):
+        with ThreadPoolExecutor(max_workers=3) as workers:
+            receipts = list(workers.map(lambda _: self.notebook("init"), range(3)))
+        self.assertEqual(sorted(row["status"] for row in receipts), ["created", "existing", "existing"])
+        self.assertEqual(list(self.field.parent.iterdir()), [self.field])
+        page = self.notebook("encounter", "--cursor-file", self.cursor)
+        self.assertEqual(page["kind"], "physical")
+
+    def test_non_git_project_uses_explicit_source_and_keeps_project_scope(self):
+        notes = self.root / "plain project"
+        notes.mkdir()
+        provider = snapshot(self.root / "sources")
+        with self.subTest("plain directory requires a project root"):
+            result = self.command("notebook", "init", cwd=notes, check=False)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--project", result.stderr)
+        self.assertEqual(self.notebook("--project", notes, "init")["project"], str(notes))
+        request = ["notebook", "--project", notes, "source", "--at", "notes/policy.md#L1"]
+        failure = self.command(*request, check=False)
+        self.assertEqual(failure.returncode, 2)
+        self.assertIn("--repo or --snapshot", failure.stderr)
+        output = self.command(*request, "--snapshot", provider).stdout
+        self.assertIn("1\t原文保留。", output)
+        self.assertFalse(self.field.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

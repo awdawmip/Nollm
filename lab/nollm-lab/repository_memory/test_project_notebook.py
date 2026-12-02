@@ -72,8 +72,16 @@ class ProjectNotebookTest(unittest.TestCase):
         self.assertEqual(result["cell"], local["entry"])
 
     def test_bad_git_windows_fail_before_creating_a_field(self):
+        evidence = self.repo / "nested directory" / "条件#L2.md"
+        evidence.write_text("first line\n第二行\n", encoding="utf-8")
+        self.git(self.repo, "add", "--", str(evidence.relative_to(self.repo)))
+        self.git(self.repo, "commit", "-qm", "source path containing the window delimiter")
+        citation = "nested directory/条件#L2.md#L2"
+        opened = self.command("source", "--repo", self.repo, "--at", citation, as_json=False)
+        self.assertTrue(opened.endswith(f":{citation}\n2\t第二行\n"))
         for citation in ("README.md#L0-L1", "README.md#L2-L1", "README.md#L1-L99",
-                         "missing.md#L1", "README.md"):
+                         "missing.md#L1", "README.md", "#L1", "nested directory#L1",
+                         "README.md#L1-L", "README.md#L+1"):
             with self.subTest(citation=citation):
                 result = self.command("save", "bad.v1", "--at", 0, 0,
                                       "--repo", self.repo, "--cite", "README.md#L1",

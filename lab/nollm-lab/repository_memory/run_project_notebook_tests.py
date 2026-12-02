@@ -26,6 +26,7 @@ TESTS = (
     "test_stored_surface_encounter",
     "test_encounter_page_history",
     "test_project_notebook",
+    "test_companion_cli",
 )
 
 

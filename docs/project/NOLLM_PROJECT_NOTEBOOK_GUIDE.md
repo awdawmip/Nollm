@@ -1,6 +1,6 @@
 # 项目速记本使用指南
 
-更新：2026-12-01（Asia/Hong_Kong）。适用：当前 repository-memory 原生 CLI 与其安装包，Python 3.11+。本指南支持[每项目一份速记本的长期目标](NOLLM_LONG_TERM_ROADMAP.md)，当前阶段是项目伴生记忆场技术验证。
+更新：2026-12-02（Asia/Shanghai）。适用：当前 repository-memory 原生 CLI 与其安装包，Python 3.11+。本指南支持[每项目一份速记本的长期目标](NOLLM_LONG_TERM_ROADMAP.md)，当前阶段是项目伴生记忆场技术验证。
 
 ## 1. 先确定三个位置
 
@@ -17,8 +17,8 @@ Nollm 本项目已有 `sujiben/field`，从 [速记本入口](../../sujiben/READ
 ```sh
 cli='/absolute/path/to/nollm-repository-memory/scripts/memory.py'
 repo='/absolute/path/to/project-repository'
-field='/absolute/path/to/project-repository/sujiben/field'
-session='/tmp/nollm-project-session-01.json'
+cd "$repo"
+session="$(mktemp -d)/cursor.json"
 ```
 
 不同项目、并行会话使用不同 cursor 文件。当前 cursor 绑定 field 的绝对路径；搬迁后重新开始相遇。安装或升级运行时后继续打开原 field。
@@ -37,7 +37,7 @@ source_commit="$(git -C "$repo" rev-parse HEAD)"
 
 ```sh
 python3 /absolute/path/to/Nollm/lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/memory.py \
-  project --help
+  notebook --help
 ```
 
 也可以将相同 runtime 安装到一个新的独立目录：
@@ -60,18 +60,26 @@ python3 /absolute/path/to/Nollm/lab/nollm-lab/repository_memory/install_skill.py
 
 ## 3. 新项目起步与已有项目打开
 
-当前普通入口是：
+在目标 Git 项目的根目录或其子目录运行。新项目先初始化一次，已有项目直接相遇：
 
 ```sh
-python3 "$cli" project --field "$field" encounter --cursor-file "$session"
+python3 "$cli" notebook init
 ```
 
-在当前 CLI 中，明确选择一个新 field 路径后，首次 `encounter` 会创建空 Core 状态并显示原点种子候选；空场尚无项目判断。已有场应先核对路径，避免把误拼的新路径当作原项目记忆。没有单独的 `project init` 命令。
+返回的 `project` 和 `field` 给出实际位置。`created` 表示已建立空场，`existing` 表示沿用原场。第一条有来源的判断需要由读过项目原文的 LLM 形成并写入。日常入口为
+
+```sh
+python3 "$cli" notebook encounter --cursor-file "$session"
+```
+
+`notebook` 定位当前 Git 工作树根的 `sujiben/field`。普通打开遇到缺场会提示初始化。要从其他目录调用，使用 `python3 "$cli" notebook --project "$repo" encounter --cursor-file "$session"`，把 `--project` 放在操作名前。非 Git 项目也可这样指定已有目录，回源时显式给 `--repo` 或 `--snapshot`。
+
+已有项目使用其他 field 路径时，把以下示例的 `notebook` 换成 `project --field "$field"`，回源或写入时给出实际 `--repo` 或 `--snapshot`。这个兼容入口沿用首次相遇即可创建场的约定。
 
 读取返回的 `candidates`，由 LLM 选择本次实际显示的 ID。将它赋给 `candidate_id` 后执行：
 
 ```sh
-python3 "$cli" project --field "$field" encounter "$candidate_id" --cursor-file "$session"
+python3 "$cli" notebook encounter "$candidate_id" --cursor-file "$session"
 ```
 
 多成员候选继续观察；单物理成员候选可直接进入 `kind: locality`。新空场也先选择其显示的物理候选，再决定放置。需要下一页时，把候选参数写为 `next`。本次相遇已看到的旧页候选仍可选择，程序会重新核对并计入观察预算。
@@ -85,8 +93,8 @@ python3 "$cli" project --field "$field" encounter "$candidate_id" --cursor-file 
 Surface 展示实际已保存判断的预览；`text_truncated` 表示正文被截短，`truncated` 表示还有表达未展示。局部读取完整判断，必要时用准确版本 ID 展开所有来源：
 
 ```sh
-python3 "$cli" project --field "$field" show "$statement_id"
-python3 "$cli" project --field "$field" source --id "$statement_id" --number 1 --repo "$repo"
+python3 "$cli" notebook show "$statement_id"
+python3 "$cli" notebook source --id "$statement_id" --number 1
 ```
 
 `--number` 选择该版本的第几个来源。`current: true` 表示当前绑定，不表示已针对最新源码重新审核。
@@ -94,13 +102,13 @@ python3 "$cli" project --field "$field" source --id "$statement_id" --number 1 -
 形成首条理解时，先阅读实际来源窗口。下面的路径和行号必须换成项目中的真实窗口：
 
 ```sh
-python3 "$cli" project --field "$field" source \
-  --at 'docs/design.md#L10-L20' --repo "$repo" --rev "$source_commit"
+python3 "$cli" notebook source \
+  --at 'docs/design.md#L10-L20' --rev "$source_commit"
 ```
 
 `source_commit` 使用实际完整提交。引用 `HEAD` 时，CLI 会解析并保存该次操作对应的固定提交。工作树未提交的修改不会因为使用 `HEAD` 自动成为该提交的原文。
 
-便携来源把 `--repo "$repo"` 替换为 `--snapshot "$snapshot"`。快照内 `HEAD` 指其固定提交。来源清单仅用于已知引用的回源，不替代原生入口选择。
+标准 Git 项目默认以根目录为来源。其他源码仓库显式传 `--repo`，便携原文显式传 `--snapshot "$snapshot"`。快照内 `HEAD` 指其固定提交。来源清单仅用于已知引用的回源，不替代原生入口选择。
 
 ## 5. 形成判断并写入
 
@@ -118,15 +126,15 @@ LLM 读完正文和证据后，在当前局部选择动作：
 新增前先在同一局部准备写入：
 
 ```sh
-python3 "$cli" project --field "$field" encounter --cursor-file "$session" --prepare-write
+python3 "$cli" notebook encounter --cursor-file "$session" --prepare-write
 ```
 
 从返回的 `cells` 中选择实际位置，记入 `cell_id`。LLM 将判断写入 UTF-8 文本文件 `judgment.txt`，正文说明事实、成立条件和作用；证据与关系判断由实际阅读支持。然后提交：
 
 ```sh
-python3 "$cli" project --field "$field" encounter --cursor-file "$session" \
+python3 "$cli" notebook encounter --cursor-file "$session" \
   --new "$cell_id" --id project-understanding.v1 \
-  --repo "$repo" --rev "$source_commit" \
+  --rev "$source_commit" \
   --cite 'docs/design.md#L10-L20' < judgment.txt
 ```
 
@@ -149,8 +157,8 @@ python3 "$cli" project --field "$field" encounter --cursor-file "$session" \
 已经形成多层场时，按 `descent_candidates` 中实际显示的位置下降：
 
 ```sh
-python3 "$cli" project --field "$field" encounter --cursor-file "$session" --descend "$cell_id"
-python3 "$cli" project --field "$field" encounter --cursor-file "$session" --ascend
+python3 "$cli" notebook encounter --cursor-file "$session" --descend "$cell_id"
+python3 "$cli" notebook encounter --cursor-file "$session" --ascend
 ```
 
 `entry` 保持，`focus` 沿真实相邻 Coverage 移动。`--surface-layers` 选择物理入口层，`--layers` 选择可写层。`--via downward` 沿向下覆盖，`--via connected` 才在其传播模式中使用已有桥。参数与已持久配置共同决定实际行为；Nollm 本项目的三层设置见其速记本入口，不能当作所有新场的默认值。
@@ -176,8 +184,8 @@ python3 "$cli" project --field "$field" encounter --cursor-file "$session" --asc
 需要显式物理分页时：
 
 ```sh
-python3 "$cli" project --field "$field" storage
-python3 "$cli" project --field "$field" storage --enable-paged --partition-width 64
+python3 "$cli" notebook storage
+python3 "$cli" notebook storage --enable-paged --partition-width 64
 ```
 
 第一条查看布局；第二条是显式迁移，应在所选静止场上操作。部分成功按返回的组件状态继续处理。分页的读写成本与 exact-ID 绑定盘点范围见局部重组说明。

@@ -25,6 +25,22 @@ def visible_bytes(page):
                           ensure_ascii=False,separators=(",",":")).encode())
 
 
+def root_localities(field, menu):
+    """Enumerate native selections until each branch resolves a physical entry."""
+    while True:
+        for candidate in menu["candidates"]:
+            if menu["kind"] == "physical" and not candidate["native_atoms"]:
+                continue
+            page = encounter(field, (candidate["id"],), cursor=menu["cursor"])
+            if page["kind"] == "locality":
+                yield candidate, page
+            else:
+                yield from root_localities(field, page)
+        if not menu["has_more"]:
+            return
+        menu = encounter(field, ("next",), cursor=menu["cursor"])
+
+
 def check(field, detail_layer=0):
     field = Path(field).resolve()
     original_get, original_read = FileStatementStore.get, Path.read_bytes
@@ -67,45 +83,40 @@ def check(field, detail_layer=0):
         raise ValueError("first Surface text differs from complete stored upper bodies")
     paths = defaultdict(list)
     roots, locality_sizes = [], []
-    for shown in first["candidates"]:
-        physical = encounter(field,(shown["id"],),cursor=first["cursor"])
-        for candidate in physical["candidates"]:
-            if not candidate["native_atoms"]:
+    for candidate, local in root_localities(field, first):
+        root = local["entry"]
+        roots.append({"entry":root,"text":candidate["previews"],
+                      "first_local_layers":sorted({x["cell"][0] for x in local["items"]})})
+        locality_sizes.append(visible_bytes(local))
+        if any(item["cell"][0] > root[0]+1 for item in local["items"]):
+            raise ValueError("first selected locality eagerly returned distant detail")
+        pending = [local]
+        visited = set()
+        while pending:
+            page = pending.pop()
+            focus = tuple(page["focus"])
+            if focus in visited:
                 continue
-            local = encounter(field,(candidate["id"],),cursor=physical["cursor"])
-            root = local["entry"]
-            roots.append({"entry":root,"text":candidate["previews"],
-                          "first_local_layers":sorted({x["cell"][0] for x in local["items"]})})
-            locality_sizes.append(visible_bytes(local))
-            if any(item["cell"][0] > root[0]+1 for item in local["items"]):
-                raise ValueError("first selected locality eagerly returned distant detail")
-            pending = [local]
-            visited = set()
-            while pending:
-                page = pending.pop()
-                focus = tuple(page["focus"])
-                if focus in visited:
+            visited.add(focus)
+            if page["entry"] != root:
+                raise ValueError("descent changed the original physical entry")
+            for item in page["items"]:
+                if item["cell"][0] != detail_layer:
                     continue
-                visited.add(focus)
-                if page["entry"] != root:
-                    raise ValueError("descent changed the original physical entry")
-                for item in page["items"]:
-                    if item["cell"][0] != detail_layer:
-                        continue
-                    if item["text"] != atoms[current[item["id"]]].payload_utf8:
-                        raise ValueError("returned detail differs from its current stored body")
-                    path = [*page["focus_path"]]
-                    if item["cell"] != path[-1]:
-                        path.append(item["cell"])
-                    if path not in paths[item["id"]]:
-                        paths[item["id"]].append(path)
-                if focus[0] >= detail_layer-1:
-                    continue
-                for target in page["descent_candidates"]:
-                    if target["native_atoms"]:
-                        child = encounter(field,cursor=page["cursor"],descend=target["id"])
-                        locality_sizes.append(visible_bytes(child))
-                        pending.append(child)
+                if item["text"] != atoms[current[item["id"]]].payload_utf8:
+                    raise ValueError("returned detail differs from its current stored body")
+                path = [*page["focus_path"]]
+                if item["cell"] != path[-1]:
+                    path.append(item["cell"])
+                if path not in paths[item["id"]]:
+                    paths[item["id"]].append(path)
+            if focus[0] >= detail_layer-1:
+                continue
+            for target in page["descent_candidates"]:
+                if target["native_atoms"]:
+                    child = encounter(field,cursor=page["cursor"],descend=target["id"])
+                    locality_sizes.append(visible_bytes(child))
+                    pending.append(child)
     expected_details = {i for i,h in current.items() if h.geometry_address.layer == detail_layer}
     missing = sorted(expected_details-paths.keys())
     # Concrete witness: up support is not the inverse of the reading direction.

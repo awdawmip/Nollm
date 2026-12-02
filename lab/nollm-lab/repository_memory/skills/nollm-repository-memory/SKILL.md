@@ -7,11 +7,32 @@ description: "用 Nollm 原生场理解和维护本地 Git 项目记忆。适用
 
 使用正在加载的本 skill 的 `scripts/memory.py`。需要 Python 3.11+；Git 来源使用 Git，
 显式便携来源快照可直接回源。
-普通项目记忆统一走 `project --field FIELD encounter`；进取数论的已有研究场走
+标准项目速记本从 `notebook encounter` 观察，自定义场从
+`project --field FIELD encounter` 观察，进取数论的已有研究场走
 `em --field FIELD encounter`。Host 负责理解、选择入口和判断新内容的关系，Core 执行几何与持久化，
 Access 返回正文及固定来源。
 
 ## 打开持续使用的场
+
+先看项目指南中约定的场路径。项目使用 `sujiben/field` 时，可以从 Git 工作树的任意
+子目录运行以下命令。为本次相遇选择独立的临时 cursor 文件。已有场直接执行
+`encounter`。只有确认要初始化新场时才执行 `init`，它会给出场的位置和下一条命令的参数。
+
+```sh
+cli='/absolute/path/to/nollm-repository-memory/scripts/memory.py'
+session_dir="$(mktemp -d)"
+session="$session_dir/encounter.json"
+python3 "$cli" notebook init
+python3 "$cli" notebook encounter --cursor-file "$session"
+```
+
+使用本次显示的候选 ID 继续 `notebook encounter "$candidate_id" --cursor-file "$session"`。
+`notebook source --id "$statement_id"` 默认在该项目的 Git 根目录打开保存版本的证据。
+操作其他目录时用 `notebook --project DIR` 指定已有项目根；非 Git 项目使用显式
+`--snapshot` 或 `--repo` 回源。初始化空场后，Host 通过真实来源窗口形成首条判断。
+
+以下示例展示对自定义场使用的显式接口。标准布局可把 `project --field "$field"`
+替换为 `notebook`，其余相遇和读写操作相同。
 
 沿用项目已有的场路径，并分别指定对应的源码仓库。场保留已接受的几何位置、占用、
 当前绑定和连接；升级或重新安装 skill 后继续打开同一工作场。
