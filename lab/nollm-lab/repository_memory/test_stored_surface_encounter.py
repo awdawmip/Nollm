@@ -10,7 +10,8 @@ from unittest.mock import patch
 from check_layered_surface import check, root_localities
 from install_skill import install
 from nollm_access import EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID, FileStatementStore
-from nollm_core import CoreRuntime
+from nollm_core import CoreRuntime, expand_physical_coverage
+from coverage_cli import address
 from project_memory import decide, describe, encounter, save_statement
 
 
@@ -39,6 +40,24 @@ class StoredSurfaceEncounterTest(unittest.TestCase):
             candidate, = page["candidates"]
             page = encounter(self.field, [candidate["id"]], cursor=page["cursor"])
         return page
+
+    def test_full_check_turns_surface_pages_and_descends_through_empty_cells(self):
+        root = address(-2, 15, 0)
+        middle = expand_physical_coverage(root, "coverage_down").members[0].target
+        detail = expand_physical_coverage(middle, "coverage_down").members[0].target
+        for identity, cell in (("second-root", root), ("beyond-empty", detail)):
+            save_statement(self.field, identity, identity, [SOURCE], (cell.q, cell.r), None,
+                           layer=cell.layer, write_policy_id=EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID)
+        config = {"surface_layers": [-2], "layers": [-2, -1, 0], "via": "downward",
+                  "steps": 0, "order": 0, "page_size": 1}
+        (self.field / "access/encounter.json").write_text(json.dumps(config))
+        with self.assertRaisesRegex(ValueError, "one complete first page"):
+            check(self.field)
+        result = check(self.field, full_traversal=True)
+        self.assertEqual(result["surface_page_widths"], [1, 1])
+        self.assertEqual(result["missing_details"], [])
+        self.assertTrue(any(path[0] == [-2, 15, 0] and len(path) == 3
+                            for path in result["paths"]["beyond-empty"]))
 
     def test_layered_checker_replays_singleton_and_grouped_surface_entries(self):
         config = {"surface_layers": [-2], "layers": [-2, -1, 0], "via": "downward",
