@@ -175,10 +175,10 @@ python3 "$cli" notebook encounter --cursor-file "$session" --ascend
 | 仅会话文件丢失 | 从新 cursor 重新观察；持久 field 保留 |
 | 来源路径、提交或行号不正确 | 回到原始依据修正输入，重新打开确切来源 |
 | 操作失败或返回状态未知 | 先重开场核对当前表达、版本和实际提交，区分未提交与已提交；再决定后续动作 |
-| 局部重组中断 | 由正常 Access 打开恢复未完成批次；保留错误和重试结果 |
+| 出现未完成的局部重组记录 | 正在写入时先等待。若确认写者已经停止，在静止场运行 `notebook recover`（自定义场用 `project --field FIELD recover`），再从同一入口重新观察。当前视图在这期间暂不可用，已知版本的 `source --id` 仍可打开原文 |
 | 换 runtime | 保留整个 field 与来源，先在副本核对受影响的读写流程；记录新旧实现版本 |
 | 移动 field | 保留整个 field；为新绝对路径创建新的 cursor；来源另行保持可读 |
-| 多 agent 或多 harness 工作 | 同一场串行写入，或各用实验副本；当前进程内 ownership 不等于跨进程写隔离 |
+| 多 agent 或多 harness 工作 | 同一场串行写入，恢复时排除其他写者。需要重叠试验时使用场副本。当前 CLI 提供的 pending 提示不承担跨进程锁的作用 |
 
 完整 field 包括 Access 正文、绑定、版本和配置。单独 Core snapshot 不能代替它。Git 可以保存和传输这些文件，但合并两个同时修改的场仍需处理其实际状态和语义。
 

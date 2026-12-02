@@ -18,7 +18,7 @@ from nollm_core import (
     RecallBudget, UnsupportedPhysicalCoverage, expand_physical_coverage, incoming_coverage,
 )
 
-from coverage_cli import address, coords, require_field, surface
+from coverage_cli import address, coords, has_pending_reorganization, require_field, require_settled_field, surface
 from repo_notes import _commit, _git
 from source_snapshot import SourceSnapshot, split_reference
 
@@ -60,6 +60,7 @@ def fixed_sources(repo, rev, citations, *, snapshot=None):
 def save_statement(field, note_id, body, sources, at, revise, reuse=None, *,
                    layer=0, write_policy_id=ACTIVE_SEMANTIC_WRITE_POLICY_ID):
     """Save Host-authored understanding with already selected, pinned source references."""
+    require_settled_field(field)
     if sum(choice is not None for choice in (at, revise, reuse)) != 1:
         raise ValueError("choose exactly one of at, revise, or reuse")
     primary, *others = sources
@@ -95,6 +96,7 @@ def save_statement(field, note_id, body, sources, at, revise, reuse=None, *,
 
 
 def describe(field, note_id):
+    require_settled_field(field)
     statement = FileStatementStore(field).get(note_id)
     bindings = FileHandleStore(field)
     try:
@@ -178,6 +180,7 @@ def excerpt(repo, reference, *, snapshot=None):
 
 
 def stitch(field, link_id, from_id, to_id):
+    require_settled_field(field)
     with CoreRuntime(field) as core, AccessRuntime(core, FileStatementStore(field), FileHandleStore(field)) as access:
         origin = access.saved_handle(from_id).geometry_address
         target = access.saved_handle(to_id).geometry_address
@@ -189,6 +192,7 @@ def stitch(field, link_id, from_id, to_id):
 
 
 def unstitch(field, link_id):
+    require_settled_field(field)
     with CoreRuntime(field) as core, AccessRuntime(core, FileStatementStore(field), FileHandleStore(field)) as access:
         link = {b.bridge_id: b for b in core.bridges()}[link_id]
         access.apply(AccessDecision(link_id, link_id, "unstitch", bridge_spec=link,
@@ -199,6 +203,7 @@ def unstitch(field, link_id):
 def links(field, link_id=None):
     """Read current native bridges, optionally selecting one known link ID."""
     require_field(field)
+    require_settled_field(field)
     with CoreRuntime(field) as core:
         return [link.to_mapping() for link in core.bridges()
                 if link_id is None or link.bridge_id == link_id]
@@ -218,6 +223,7 @@ def storage(field, *, enable_paged=False, partition_width=64):
     result = {"kind": "storage", "field": str(field.resolve()), "status": "observed", **before}
     if not enable_paged:
         return result
+    require_settled_field(field)
     if type(partition_width) is not int or partition_width <= 0:
         raise ValueError("partition width must be a positive integer")
     migrations = {"core": "not_attempted", "bindings": "not_attempted"}
@@ -247,7 +253,19 @@ def storage(field, *, enable_paged=False, partition_width=64):
     return result
 
 
+def recover(field):
+    """Replay an interrupted Access batch on a field whose writer has stopped."""
+    require_field(field)
+    status = "settled"
+    if has_pending_reorganization(field):
+        with CoreRuntime(field) as core, AccessRuntime(core, FileStatementStore(field), FileHandleStore(field)):
+            pass
+        status = "recovered"
+    return {"field": str(Path(field).resolve()), "status": status}
+
+
 def walk(field, choices, order, page_size, steps, limit, via, cursor=None, with_cursor=False, beam=16):
+    require_settled_field(field)
     page = surface(field, SCOPE, order, choices, page_size, RECALL_SURFACE_BUDGET.max_calls, cursor, with_cursor)
     if page["kind"] != "entry":
         # The first line is the Host's cue; expand the body after choosing a cell.
@@ -411,6 +429,7 @@ def encounter(field, choices=(), *, order=None, page_size=None, steps=None, limi
     state = dict(cursor) if cursor is not None else {"field": str(field.resolve())}
     if state["field"] != str(field.resolve()):
         raise ValueError("encounter cursor belongs to another field")
+    require_settled_field(field)
     defaults = _encounter_defaults(field) if cursor is None else {}
     selected_layers = _selected_layers(layers if layers is not None else state.get("layers", defaults.get("layers", (0,))))
     if cursor is not None and layers is not None and selected_layers != tuple(state.get("layers", (0,))):
@@ -596,6 +615,7 @@ def decide(field, cursor, action, target=None, *, note_id=None, body=None, sourc
     """Apply the Host's terminal choice in its observed, current locality."""
     if cursor.get("field") != str(Path(field).resolve()):
         raise ValueError("encounter cursor belongs to another field")
+    require_settled_field(field)
     result = {"kind": "result", "effect": action, "entry": cursor.get("entry"),
               "focus": cursor.get("focus", cursor.get("entry")),
               "focus_path": cursor.get("focus_path", [cursor["entry"]] if "entry" in cursor else [])}
@@ -640,6 +660,7 @@ def decide(field, cursor, action, target=None, *, note_id=None, body=None, sourc
 def literal_matches(field, term):
     """Auxiliary scan of current statements. No geometry entry is selected here."""
     require_field(field)
+    require_settled_field(field)
     term = term.casefold()
     with CoreRuntime(field) as core:
         handles = tuple(handle for cell in core.occupied_cells() for handle, _ in core.atoms_at(cell))
@@ -734,6 +755,9 @@ def main(argv=None, *, default_field=None, notebook=False):
         parser.add_argument("--field", type=Path, default=default_field, required=default_field is None,
                             help="native workspace (explicit for project memory)")
     commands = parser.add_subparsers(dest="op", required=True)
+    commands.add_parser("recover", help="recover a pending reorganization only after the writer has stopped",
+                        description="Wait for the writer to finish or confirm it has stopped. "
+                                    "On that quiescent field, replay any pending reorganization.")
     if notebook:
         commands.add_parser("init", help="initialize or keep the native field, then run encounter",
                             description="Initialize an empty notebook or keep the existing field. "
@@ -858,7 +882,9 @@ def main(argv=None, *, default_field=None, notebook=False):
                 if source_root != project:
                     parser.error("this project is not a Git worktree root; select its --repo or --snapshot")
             args.repo = project
-    if args.op == "save":
+    if args.op == "recover":
+        result = recover(args.field)
+    elif args.op == "save":
         result = save(args.field, args.repo, args.rev, args.id, sys.stdin.read().strip(),
                       args.cite, args.at, args.revise, args.reuse, layer=args.layer,
                       write_policy_id=(EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID

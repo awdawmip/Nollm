@@ -76,7 +76,8 @@ python3 "$cli" project --field "$field" encounter \
 新入口必须保有当前判断，改变的细节仍需能从最终入口向下读回。
 预算和入口配置与这批 Core／绑定变更共用局部恢复记录。
 
-普通异常恢复原布局和配置；进程中断后，下次打开 Access 先恢复未完成批次。
+普通异常恢复原布局和配置。CLI 遇到未完成批次时等待写者结束。确认写者已停止后，在静止场运行
+`notebook recover` 或 `project --field FIELD recover`，由 Access 恢复原布局和配置，再重新观察。
 失败时会话保留，可检查错误再重试。同一版本 ID 已捕获时，重试须保持其正文和来源；
 需要改变内容就用新版本 ID。成功返回 `commit_state: committed` 后会话删除。
 这是 Access 打开时的恢复保证，独立直接读取 Core 的其他进程不获得跨文件瞬时事务视图。

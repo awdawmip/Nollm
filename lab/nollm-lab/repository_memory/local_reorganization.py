@@ -16,7 +16,7 @@ from nollm_access import (
 )
 from nollm_core import AtomHandle, CoreRuntime, RecallBudget, expand_physical_coverage
 
-from coverage_cli import address, coords
+from coverage_cli import address, coords, require_settled_field
 
 
 SCHEMA_VERSION = "nollm_local_reorganization_v1"
@@ -112,6 +112,7 @@ are inferred mechanically. Configuration updates are part of the same batch.
         raise ValueError("invalid local reorganization plan")
     if plan.get("schema_version") != SCHEMA_VERSION or not isinstance(plan.get("changes"), list) or not plan["changes"]:
         raise ValueError("local reorganization requires its schema version and changes")
+    require_settled_field(field)
     observed_items = {item["id"]: item for item in cursor.get("observed_items", ())}
     observed_cells = {item["id"]: item for item in cursor.get("observed_cells", ())}
     configuration_files, writable_layers, surface_layers, budget = _configuration(field, cursor, plan)

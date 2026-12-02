@@ -5,8 +5,11 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from install_skill import install
+from nollm_access import EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID, FileHandleStore
+from project_memory import save_statement
 
 
 class ProjectNotebookTest(unittest.TestCase):
@@ -121,6 +124,73 @@ class ProjectNotebookTest(unittest.TestCase):
         local = self.enter(cwd=self.repo / "nested directory")
         self.assertEqual(local["entry"], revised["entry"])
         self.assertEqual(self.meet("--recall", "note.v2")["item"]["text"], "Revised interpretation.")
+
+    def test_interrupted_upper_revision_requires_explicit_recovery(self):
+        primary = f"{self.git(self.repo, 'rev-parse', 'HEAD')}:README.md#L1"
+        policy = EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID
+        for index in (0, 1):
+            save_statement(self.field, f"upper.{index}", f"Stored upper {index}", [primary],
+                           (index * 2, 0), None, layer=-1, write_policy_id=policy)
+        settings = {"surface_layers": [-1], "layers": [-1, 0], "page_size": 1, "order": 0}
+        (self.field / "access/encounter.json").write_text(json.dumps(settings), encoding="utf-8")
+        first = self.meet()
+        self.assertTrue(first["has_more"])
+        page_cursor = self.cursor.read_bytes()
+        second = self.meet("next")
+        candidate, = second["candidates"]
+        old_body, = candidate["previews"]
+        locality = self.meet(candidate["id"])
+        old_id = next(item["id"] for item in locality["items"] if item["text"] == old_body)
+        local_cursor = self.cursor.read_bytes()
+
+        original_replace = FileHandleStore.replace_handles
+
+        def stop_after_binding(*args, **kwargs):
+            original_replace(*args, **kwargs)
+            raise SystemExit("interrupted after binding write")
+
+        with patch.object(FileHandleStore, "replace_handles", stop_after_binding):
+            with self.assertRaisesRegex(SystemExit, "after binding write"):
+                save_statement(self.field, "interrupted", "Temporary upper", [primary],
+                               None, old_id, write_policy_id=policy)
+        pending = self.field / "access/reorganization.pending.json"
+        self.assertTrue(pending.is_file())
+        handles = FileHandleStore(self.field)
+        self.assertEqual(handles.binding_for_handle(handles.get("interrupted")).current_statement_id, "interrupted")
+        self.assertIn("1\tOriginal evidence.", self.command("source", "--id", "interrupted",
+                                                            "--repo", self.repo, as_json=False))
+        self.assertTrue(pending.is_file())
+
+        pending_bytes = pending.read_bytes()
+        field_before = self.files(self.field)
+        for operation in (("show", "interrupted"), ("encounter", "--restart"), ("encounter", "next"),
+                          ("encounter", "--recall", old_id), ("encounter", "--defer"), ("find", "Temporary upper"),
+                          ("walk",), ("links",), ("storage", "--enable-paged")):
+            with self.subTest(operation=operation):
+                cursor = local_cursor if "--recall" in operation or "--defer" in operation else page_cursor
+                self.cursor.write_bytes(cursor)
+                args = (*operation, "--cursor-file", self.cursor) if operation[0] == "encounter" else operation
+                rejected = self.command(*args, check=False)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn("current view unavailable", rejected.stderr)
+                self.assertEqual(self.cursor.read_bytes(), cursor)
+                self.assertEqual(self.files(self.field), field_before)
+
+        pending.write_bytes(b"incomplete journal")
+        self.assertNotEqual(self.command("recover", check=False).returncode, 0)
+        self.assertEqual(pending.read_bytes(), b"incomplete journal")
+        pending.write_bytes(pending_bytes)
+        self.assertEqual(self.command("recover")["status"], "recovered")
+        self.assertFalse(pending.exists())
+        self.assertEqual(self.command("recover")["status"], "settled")
+        self.cursor.write_bytes(page_cursor)
+        self.assertEqual(self.meet("next")["candidates"][0]["previews"], [old_body])
+        self.cursor.write_bytes(local_cursor)
+        self.assertEqual(self.meet("--recall", old_id)["item"]["text"], old_body)
+        self.assertTrue(self.command("show", old_id)["current"])
+        captured = self.command("show", "interrupted")
+        self.assertFalse(captured["current"])
+        self.assertEqual(captured["text"], "Temporary upper")
 
     def test_two_projects_keep_their_cursors_when_ids_and_cells_match(self):
         repo_b = self.make_source("project B", "Other evidence.\nCondition B.\n")
