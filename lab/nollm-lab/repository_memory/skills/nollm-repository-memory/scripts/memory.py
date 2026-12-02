@@ -37,8 +37,8 @@ LEGACY_COMMANDS = {
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="From a project worktree, use notebook init once, then "
-               "notebook encounter --cursor-file SESSION. For a custom field use "
+        epilog="From a project worktree, use notebook init once, then notebook encounter. "
+               "Continue with --cursor-file and the returned absolute cursor_file. For a custom field use "
                "project --field FIELD encounter --cursor-file SESSION. "
                "Native memory uses Surface and a Host-selected physical entry; "
                "aux and baseline are separate, opt-in workflows.",

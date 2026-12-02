@@ -15,19 +15,29 @@ Access 返回正文及固定来源。
 ## 打开持续使用的场
 
 先看项目指南中约定的场路径。项目使用 `sujiben/field` 时，可以从 Git 工作树的任意
-子目录运行以下命令。为本次相遇选择独立的临时 cursor 文件。已有场直接执行
-`encounter`。只有确认要初始化新场时才执行 `init`，它会给出场的位置和下一条命令的参数。
+子目录使用 notebook。Codex 的项目级安装中，直接从项目根目录执行以下命令打开已有场。
 
 ```sh
-cli='/absolute/path/to/nollm-repository-memory/scripts/memory.py'
-session_dir="$(mktemp -d)"
-session="$session_dir/encounter.json"
-python3 "$cli" notebook init
-python3 "$cli" notebook encounter --cursor-file "$session"
+python3 .agents/skills/nollm-repository-memory/scripts/memory.py notebook encounter
 ```
 
-使用本次显示的候选 ID 继续 `notebook encounter "$candidate_id" --cursor-file "$session"`。
-`notebook source --id "$statement_id"` 默认在该项目的 Git 根目录打开保存版本的证据。
+若项目确定要新建场，把末尾的 `encounter` 换为 `init`，然后执行回执的下一条命令。
+其他安装位置使用当前 skill 目录的 `scripts/memory.py`。初次观察自动分配独立的临时
+cursor 文件。每个可继续的结果都会给出 `cursor_file` 的绝对路径。
+下一次工具调用或新 shell 直接复制这条路径和本次显示的候选 ID，运行
+`notebook encounter CANDIDATE_ID --cursor-file PATH_FROM_RESULT`。观察、准备写入和终结都传
+同一路径；新 shell 也重新给出实际的 CLI 路径。若相遇丢失，重新执行 `notebook encounter`
+并选择新显示的候选，再通过该局部的 `--new`、`--reuse` 或 `--revise` 写入。
+
+到达 `kind: locality` 后，`descent_candidates` 用于沿覆盖下降。要新增判断，直接执行
+局部回执中的完整命令参数 `prepare_write_argv`，从新结果的 `cells` 中选择合适的
+`id` 传给 `--new`。写入的正文通过标准输入传入，如
+`notebook encounter --cursor-file PATH_FROM_RESULT --new CELL_ID --id VERSION_ID --cite 'PATH#Lfirst-Llast' < judgment.txt`。
+`--reuse` 和 `--revise` 选择本次遇到的判断 ID，正文也从标准输入读取。
+
+依据已有判断回答项目前，实际执行 `notebook source --id STATEMENT_ID`，必要时加
+`--number N`，核对返回的固定提交、行号与原文是否支持结论。工作树内的当前文件可以另行核对。
+形成首条判断时先用 `notebook source --at 'PATH#Lfirst-Llast'` 阅读将要引用的窗口。
 操作其他目录时用 `notebook --project DIR` 指定已有项目根；非 Git 项目使用显式
 `--snapshot` 或 `--repo` 回源。初始化空场后，Host 通过真实来源窗口形成首条判断。
 

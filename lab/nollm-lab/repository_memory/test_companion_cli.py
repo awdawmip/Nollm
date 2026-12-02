@@ -1,6 +1,7 @@
 """Exercise the installed project-relative entry in fresh CLI processes."""
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -24,10 +25,10 @@ class CompanionCliTest(unittest.TestCase):
         self.field = self.repo / "sujiben/field"
         self.cursor = self.root / "session.json"
 
-    def command(self, *args, cwd=None, body=None, check=True):
+    def command(self, *args, cwd=None, body=None, check=True, env=None):
         return subprocess.run([sys.executable, "-I", str(self.cli), *map(str, args)],
                               cwd=cwd or self.nested, input=body, text=True,
-                              capture_output=True, check=check)
+                              capture_output=True, check=check, env=env)
 
     def notebook(self, *args, **kwargs):
         return json.loads(self.command("notebook", *args, **kwargs).stdout)
@@ -46,22 +47,36 @@ class CompanionCliTest(unittest.TestCase):
         self.assertFalse(self.cursor.exists())
         receipt = self.notebook("init")
         self.assertEqual((receipt["status"], receipt["field"]), ("created", str(self.field)))
-        self.assertEqual(receipt["next"][:-1],
-                         ["notebook", "--project", str(self.repo), "encounter", "--cursor-file"])
+        self.assertEqual(receipt["next"], ["notebook", "--project", str(self.repo), "encounter"])
         source = self.command("notebook", "source", "--at", "guide.txt#L1").stdout
         self.assertIn("1\tOriginal rule.", source)
 
-        def encounter(*args, **kwargs):
-            return self.notebook("encounter", "--cursor-file", self.cursor, *args, **kwargs)
+        page = self.notebook("encounter", env=dict(os.environ, TMPDIR=str(self.root)))
+        cursor = Path(page["cursor_file"])
+        self.assertTrue(cursor.is_absolute() and cursor.is_file())
+        self.assertNotIn("prepare_write_argv", page)
+        self.addCleanup(cursor.unlink, missing_ok=True)
 
-        page = encounter("--prepare-write")
+        def encounter(*args, **kwargs):
+            return self.notebook("encounter", "--cursor-file", cursor, *args, **kwargs)
+
         candidate, = page["candidates"]
-        local = encounter(candidate["id"])
+        local = encounter(candidate["id"], cwd=self.repo)
+        self.assertEqual(local["cursor_file"], page["cursor_file"])
+        self.assertFalse(local["write_prepared"])
+        self.assertEqual(local["cells"], [])
+        prepared = subprocess.run(local["prepare_write_argv"], cwd=self.root,
+                                  text=True, capture_output=True, check=True)
+        local = json.loads(prepared.stdout)
+        self.assertEqual(local["cursor_file"], str(cursor))
+        self.assertTrue(local["write_prepared"])
+        self.assertNotIn("prepare_write_argv", local)
         target = next(cell for cell in local["cells"] if cell["at_focus"])
         result = encounter("--new", target["id"], "--id", "rule.v1", "--cite", "guide.txt#L1",
                            body="Interpretation of the original rule.")
         self.assertEqual(result["cell"], local["entry"])
-        self.assertFalse(self.cursor.exists())
+        self.assertFalse(cursor.exists())
+        self.assertNotIn("cursor_file", result)
         self.assertEqual(self.notebook("init")["status"], "existing")
         page = encounter(cwd=self.repo)
         reopened = encounter(page["candidates"][0]["id"], cwd=self.repo)
@@ -73,6 +88,27 @@ class CompanionCliTest(unittest.TestCase):
         self.assertEqual(source, pinned)
         legacy = self.command("project", "--field", self.field, "show", "rule.v1")
         self.assertEqual(json.loads(legacy.stdout)["sources"], [source.splitlines()[0]])
+
+    def test_session_receipts_are_independent_and_failed_starts_leave_no_cursor(self):
+        self.notebook("init")
+        sessions = self.root / "sessions"
+        sessions.mkdir()
+        env = dict(os.environ, TMPDIR=str(sessions))
+        for args in (["next"], ["--restart"], ["--ascend"], ["--descend", "cell"],
+                     ["--recall", "rule.v1"], ["--none"], ["--read-only", "--pressure"]):
+            with self.subTest(args=args):
+                failed = self.command("notebook", "encounter", *args, check=False, env=env)
+                self.assertEqual(failed.returncode, 2)
+                self.assertEqual(list(sessions.iterdir()), [])
+        receipts = [self.notebook("encounter", env=env)["cursor_file"] for _ in range(2)]
+        self.assertNotEqual(receipts[0], receipts[1])
+        self.assertEqual(set(sessions.iterdir()), {Path(name) for name in receipts})
+        explicit = self.notebook("encounter", "--cursor-file", "explicit.json")
+        self.assertEqual(explicit["cursor_file"], str(self.nested / "explicit.json"))
+        for alias in ("project", "em"):
+            legacy = self.command(alias, "--field", self.field, "encounter", check=False)
+            self.assertEqual(legacy.returncode, 2)
+            self.assertIn("--cursor-file", legacy.stderr)
 
     def test_keeps_existing_native_field_and_refuses_partial_or_unknown_location(self):
         self.command("project", "--field", self.field, "encounter", "--cursor-file", self.cursor)

@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from nollm_access import (
     ACTIVE_SEMANTIC_WRITE_POLICY_ID, EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID,
@@ -702,14 +702,32 @@ def _init_notebook(project, field):
     if status == "existing":
         _storage_components(field)
     return {"status": status, "project": str(project), "field": str(field),
-            "next": ["notebook", "--project", str(project), "encounter", "--cursor-file", "SESSION"]}
+            "next": ["notebook", "--project", str(project), "encounter"]}
+
+
+def _save_encounter_cursor(path, cursor):
+    data = json.dumps(cursor, separators=(",", ":"))
+    if path is not None:
+        path.write_text(data, encoding="utf-8")
+        return path
+    # Allocate a private file only after a new observation has succeeded.
+    session = NamedTemporaryFile(mode="w", encoding="utf-8", prefix="nollm-encounter-",
+                                 suffix=".json", delete=False)
+    path = Path(session.name)
+    try:
+        with session:
+            session.write(data)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    return path
 
 
 def main(argv=None, *, default_field=None, notebook=False):
     parser = argparse.ArgumentParser(
         prog=f"{Path(sys.argv[0]).name} notebook" if notebook else None,
-        description=("Use the current project's sujiben/field. Start with init, then "
-                     "encounter --cursor-file SESSION." if notebook else __doc__))
+        description=("Use the current project's sujiben/field. Start with init, then encounter. "
+                     "Continue with --cursor-file and the returned cursor_file path." if notebook else __doc__))
     if notebook:
         parser.add_argument("--project", type=Path, help="existing project root (default: current Git worktree root)")
     else:
@@ -717,9 +735,9 @@ def main(argv=None, *, default_field=None, notebook=False):
                             help="native workspace (explicit for project memory)")
     commands = parser.add_subparsers(dest="op", required=True)
     if notebook:
-        commands.add_parser("init", help="initialize or keep the native field, then encounter --cursor-file SESSION",
+        commands.add_parser("init", help="initialize or keep the native field, then run encounter",
                             description="Initialize an empty notebook or keep the existing field. "
-                                        "Next use encounter --cursor-file SESSION to choose an entry.")
+                                        "Run encounter for its Surface and cursor_file.")
     browse = commands.add_parser("walk", help="observe a Surface page; selecting a physical candidate recalls its neighborhood")
     browse.add_argument("choices", nargs="*", help="successive candidate ids shown on pages, or next")
     browse.add_argument("--order", type=int, help="initial aggregation order; default: Access budget")
@@ -744,7 +762,10 @@ def main(argv=None, *, default_field=None, notebook=False):
     browse.add_argument("--via", choices=KERNELS, default="local")
     meet = commands.add_parser("encounter", help="share Surface, one locality and a Host decision for queries or propositions")
     meet.add_argument("choices", nargs="*", help="candidate IDs observed in this encounter or next; omit to reopen the current page")
-    meet.add_argument("--cursor-file", type=Path, required=True, help="disposable state for this encounter")
+    meet.add_argument("--cursor-file", type=Path, required=not notebook,
+                      help=("omit to begin a fresh observation; on every continuation, pass the "
+                            "previous result's absolute cursor_file" if notebook
+                            else "disposable state for this encounter"))
     meet.add_argument("--restart", action="store_true", help="start a new Surface traversal with this cursor file")
     meet.add_argument("--order", type=int, help="initial aggregation order; default: Access budget")
     meet.add_argument("--page-size", type=_surface_width, help="initial menu width (1 to 8); default: field configuration or adaptive Surface")
@@ -871,12 +892,16 @@ def main(argv=None, *, default_field=None, notebook=False):
                 path.write_text(json.dumps(result.pop("cursor"), separators=(",", ":")))
     elif args.op == "encounter":
         path = args.cursor_file
-        cursor = json.loads(path.read_text()) if path.exists() and not args.restart else None
         selected = next(((action, target) for action, target in (
             ("recall", args.recall), ("reuse", args.reuse), ("revision", args.revise),
             ("new", args.new), ("none", args.none), ("defer", args.defer),
             ("reorganize", args.reorganize),
         ) if target), None)
+        if path is None and (selected or args.choices or args.restart or args.descend is not None
+                             or args.ascend or args.id or args.cite or args.repo or args.snapshot
+                             or args.rev != "HEAD"):
+            parser.error("pass the previous result's cursor_file with --cursor-file to continue the encounter")
+        cursor = json.loads(path.read_text()) if path is not None and path.exists() and not args.restart else None
         if selected is not None and (cursor is None or args.choices or args.restart):
             parser.error("observe a locality with --cursor-file before choosing its outcome")
         if selected is not None and any(value is not None for value in
@@ -902,7 +927,14 @@ def main(argv=None, *, default_field=None, notebook=False):
                                    prepare_write=args.prepare_write, pressure=args.pressure)
             except ValueError as error:
                 parser.error(str(error))
-            path.write_text(json.dumps(result.pop("cursor"), separators=(",", ":")))
+            path = _save_encounter_cursor(path, result.pop("cursor"))
+            if notebook:
+                result["cursor_file"] = str(path.absolute())
+                if result["kind"] == "locality" and not result["write_prepared"]:
+                    result["prepare_write_argv"] = [
+                        sys.executable, str(Path(sys.argv[0]).resolve()), "notebook", "--project",
+                        str(project), "encounter", "--cursor-file", result["cursor_file"], "--prepare-write",
+                    ]
         else:
             if selected[0] == "reorganize":
                 from local_reorganization import reorganize

@@ -18,7 +18,6 @@ Nollm 本项目已有 `sujiben/field`，从 [速记本入口](../../sujiben/READ
 cli='/absolute/path/to/nollm-repository-memory/scripts/memory.py'
 repo='/absolute/path/to/project-repository'
 cd "$repo"
-session="$(mktemp -d)/cursor.json"
 ```
 
 不同项目、并行会话使用不同 cursor 文件。当前 cursor 绑定 field 的绝对路径；搬迁后重新开始相遇。安装或升级运行时后继续打开原 field。
@@ -69,8 +68,10 @@ python3 "$cli" notebook init
 返回的 `project` 和 `field` 给出实际位置。`created` 表示已建立空场，`existing` 表示沿用原场。第一条有来源的判断需要由读过项目原文的 LLM 形成并写入。日常入口为
 
 ```sh
-python3 "$cli" notebook encounter --cursor-file "$session"
+python3 "$cli" notebook encounter
 ```
+
+首个结果分配并回显临时游标。将当前结果的 `cursor_file` 完整值用作以下示例的 `session`，新 shell 也复用这个绝对路径。每个可继续的结果都会回显它。需自己选择路径时，首次调用也可显式传 `--cursor-file`。再次省略游标会开启新的相遇；继续观察当前页时应传原 cursor。
 
 `notebook` 定位当前 Git 工作树根的 `sujiben/field`。普通打开遇到缺场会提示初始化。要从其他目录调用，使用 `python3 "$cli" notebook --project "$repo" encounter --cursor-file "$session"`，把 `--project` 放在操作名前。非 Git 项目也可这样指定已有目录，回源时显式给 `--repo` 或 `--snapshot`。
 
@@ -123,7 +124,7 @@ LLM 读完正文和证据后，在当前局部选择动作：
 | 当前范围不足以回答 | `--none` | 明确结束为空结果 |
 | 语义或位置尚不确定 | `--defer` | 结束而暂缓写入 |
 
-新增前先在同一局部准备写入：
+新增前先在同一局部准备写入。只读局部回传的 `prepare_write_argv` 含运行时和游标的实际路径，可以直接按参数执行，也可使用下面的形式。
 
 ```sh
 python3 "$cli" notebook encounter --cursor-file "$session" --prepare-write
