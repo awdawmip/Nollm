@@ -3,8 +3,10 @@ import argparse
 from dataclasses import asdict
 from itertools import islice
 import json
+import os
 from pathlib import Path
 import sys
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from nollm_access import (
     ACTIVE_SEMANTIC_WRITE_POLICY_ID, EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID,
@@ -16,9 +18,9 @@ from nollm_core import (
     RecallBudget, UnsupportedPhysicalCoverage, expand_physical_coverage, incoming_coverage,
 )
 
-from coverage_cli import address, coords, require_field, surface
+from coverage_cli import address, coords, has_pending_reorganization, require_field, require_settled_field, surface
 from repo_notes import _commit, _git
-from source_snapshot import SourceSnapshot
+from source_snapshot import SourceSnapshot, split_reference
 
 
 SCOPE = PhysicalFieldScope("default_dream_v1", "default", (0,), 0)
@@ -47,12 +49,18 @@ def fixed_sources(repo, rev, citations, *, snapshot=None):
     if repo is None:
         raise ValueError("source citations need --repo or --snapshot")
     commit = _commit(repo, rev)
-    return [f"{commit}:{citation}" for citation in citations]
+    references = [f"{commit}:{citation}" for citation in citations]
+    # Resolve the selected windows before persisting an expression: a pinned
+    # commit alone does not make a missing file or an out-of-range line readable.
+    for reference in references:
+        excerpt(repo, reference)
+    return references
 
 
 def save_statement(field, note_id, body, sources, at, revise, reuse=None, *,
                    layer=0, write_policy_id=ACTIVE_SEMANTIC_WRITE_POLICY_ID):
     """Save Host-authored understanding with already selected, pinned source references."""
+    require_settled_field(field)
     if sum(choice is not None for choice in (at, revise, reuse)) != 1:
         raise ValueError("choose exactly one of at, revise, or reuse")
     primary, *others = sources
@@ -88,6 +96,7 @@ def save_statement(field, note_id, body, sources, at, revise, reuse=None, *,
 
 
 def describe(field, note_id):
+    require_settled_field(field)
     statement = FileStatementStore(field).get(note_id)
     bindings = FileHandleStore(field)
     try:
@@ -101,9 +110,13 @@ def describe(field, note_id):
 
 
 def _statement_description(statement, current):
+    return {"id": statement.statement_id, "text": statement.content_utf8, "current": current,
+            **_statement_provenance(statement)}
+
+
+def _statement_provenance(statement):
     sources = [statement.source_handle]
-    result = {"id": statement.statement_id, "text": statement.content_utf8, "sources": sources,
-              "current": current}
+    result = {"sources": sources}
     for ref in statement.context_refs:
         if ref.startswith("revises:"):
             result["revises"] = ref.removeprefix("revises:")
@@ -158,16 +171,16 @@ def excerpt(repo, reference, *, snapshot=None):
         if repo is not None:
             raise ValueError("choose one source provider: Git repo or snapshot")
         return SourceSnapshot(snapshot).excerpt(reference)
-    blob, fragment = reference.rsplit("#L", 1)
-    start, _, end = fragment.partition("-L")
-    first, last = int(start), int(end or start)
-    lines = _git(repo, "show", blob).decode("utf-8").splitlines()
-    if not 1 <= first <= last <= len(lines):
+    commit, path, first, last = split_reference(reference, portable=False)
+    # `git show` can render a directory listing as invented evidence lines.
+    lines = _git(repo, "cat-file", "blob", f"{commit}:{path}").decode("utf-8").splitlines()
+    if last > len(lines):
         raise ValueError(f"line window outside source: {reference} ({len(lines)} lines)")
     return "\n".join([reference, *(f"{n}\t{lines[n-1]}" for n in range(first, last + 1))])
 
 
 def stitch(field, link_id, from_id, to_id):
+    require_settled_field(field)
     with CoreRuntime(field) as core, AccessRuntime(core, FileStatementStore(field), FileHandleStore(field)) as access:
         origin = access.saved_handle(from_id).geometry_address
         target = access.saved_handle(to_id).geometry_address
@@ -179,6 +192,7 @@ def stitch(field, link_id, from_id, to_id):
 
 
 def unstitch(field, link_id):
+    require_settled_field(field)
     with CoreRuntime(field) as core, AccessRuntime(core, FileStatementStore(field), FileHandleStore(field)) as access:
         link = {b.bridge_id: b for b in core.bridges()}[link_id]
         access.apply(AccessDecision(link_id, link_id, "unstitch", bridge_spec=link,
@@ -189,6 +203,7 @@ def unstitch(field, link_id):
 def links(field, link_id=None):
     """Read current native bridges, optionally selecting one known link ID."""
     require_field(field)
+    require_settled_field(field)
     with CoreRuntime(field) as core:
         return [link.to_mapping() for link in core.bridges()
                 if link_id is None or link.bridge_id == link_id]
@@ -208,6 +223,7 @@ def storage(field, *, enable_paged=False, partition_width=64):
     result = {"kind": "storage", "field": str(field.resolve()), "status": "observed", **before}
     if not enable_paged:
         return result
+    require_settled_field(field)
     if type(partition_width) is not int or partition_width <= 0:
         raise ValueError("partition width must be a positive integer")
     migrations = {"core": "not_attempted", "bindings": "not_attempted"}
@@ -237,7 +253,19 @@ def storage(field, *, enable_paged=False, partition_width=64):
     return result
 
 
+def recover(field):
+    """Replay an interrupted Access batch on a field whose writer has stopped."""
+    require_field(field)
+    status = "settled"
+    if has_pending_reorganization(field):
+        with CoreRuntime(field) as core, AccessRuntime(core, FileStatementStore(field), FileHandleStore(field)):
+            pass
+        status = "recovered"
+    return {"field": str(Path(field).resolve()), "status": status}
+
+
 def walk(field, choices, order, page_size, steps, limit, via, cursor=None, with_cursor=False, beam=16):
+    require_settled_field(field)
     page = surface(field, SCOPE, order, choices, page_size, RECALL_SURFACE_BUDGET.max_calls, cursor, with_cursor)
     if page["kind"] != "entry":
         # The first line is the Host's cue; expand the body after choosing a cell.
@@ -401,6 +429,7 @@ def encounter(field, choices=(), *, order=None, page_size=None, steps=None, limi
     state = dict(cursor) if cursor is not None else {"field": str(field.resolve())}
     if state["field"] != str(field.resolve()):
         raise ValueError("encounter cursor belongs to another field")
+    require_settled_field(field)
     defaults = _encounter_defaults(field) if cursor is None else {}
     selected_layers = _selected_layers(layers if layers is not None else state.get("layers", defaults.get("layers", (0,))))
     if cursor is not None and layers is not None and selected_layers != tuple(state.get("layers", (0,))):
@@ -559,7 +588,7 @@ def _recall_observed(field, cursor, target):
         found = next((item for item in locality["items"] if item["id"] == target), None)
         if found is None:
             raise ValueError("choose a current fact shown in this locality")
-        return found
+        return {**found, "observed_focus_path": locality["focus_path"]}
     handle = AtomHandle.from_mapping(observed["handle"])
     with CoreRuntime(field) as core, AccessRuntime(
         core, FileStatementStore(field), FileHandleStore(field)
@@ -575,6 +604,7 @@ def _recall_observed(field, cursor, target):
         if statement.content_utf8 != atom.payload_utf8:
             raise RuntimeError("evidence_payload_mismatch")
     item = {**_statement_description(statement, True), "cell": coords(handle.geometry_address),
+            "observed_focus_path": observed["focus_path"],
             "via": tuple(observed["via"]),
             "entry_path": ("coverage_down",) * (len(observed["focus_path"]) - 1) + tuple(observed["via"])}
     if cursor.get("compact"):
@@ -584,6 +614,9 @@ def _recall_observed(field, cursor, target):
 
 def decide(field, cursor, action, target=None, *, note_id=None, body=None, sources=None):
     """Apply the Host's terminal choice in its observed, current locality."""
+    if cursor.get("field") != str(Path(field).resolve()):
+        raise ValueError("encounter cursor belongs to another field")
+    require_settled_field(field)
     result = {"kind": "result", "effect": action, "entry": cursor.get("entry"),
               "focus": cursor.get("focus", cursor.get("entry")),
               "focus_path": cursor.get("focus_path", [cursor["entry"]] if "entry" in cursor else [])}
@@ -628,6 +661,7 @@ def decide(field, cursor, action, target=None, *, note_id=None, body=None, sourc
 def literal_matches(field, term):
     """Auxiliary scan of current statements. No geometry entry is selected here."""
     require_field(field)
+    require_settled_field(field)
     term = term.casefold()
     with CoreRuntime(field) as core:
         handles = tuple(handle for cell in core.occupied_cells() for handle, _ in core.atoms_at(cell))
@@ -649,11 +683,86 @@ def _surface_width(value):
     raise argparse.ArgumentTypeError(f"choose a Surface page size from 1 to {RECALL_SURFACE_BUDGET.page_size}")
 
 
-def main(argv=None, *, default_field=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--field", type=Path, default=default_field, required=default_field is None,
-                        help="native workspace (explicit for project memory)")
+def _worktree_root(directory):
+    top = _git(directory, "rev-parse", "--show-toplevel")
+    return Path(os.fsdecode(top.removesuffix(b"\n").removesuffix(b"\r"))).resolve()
+
+
+def _notebook_locations(project):
+    if project is None:
+        try:
+            project = _worktree_root(Path.cwd())
+        except (OSError, ValueError) as error:
+            raise ValueError("open a Git worktree or supply --project DIR before the command") from error
+    project = project.resolve(strict=True)
+    if not project.is_dir():
+        raise ValueError(f"project directory required: {project}")
+    field = project / "sujiben" / "field"
+    if not field.resolve().is_relative_to(project):
+        raise ValueError("project field resolves outside its root; select that field using project --field")
+    return project, field
+
+
+def _init_notebook(project, field):
+    status = "existing"
+    if not field.exists() and not field.is_symlink():
+        field.parent.mkdir(exist_ok=True)
+        with TemporaryDirectory(prefix=".nollm-init-", dir=field.parent) as staging:
+            fresh = Path(staging) / "field"
+            with CoreRuntime(fresh):
+                pass
+            # Publish the complete nonempty directory. If another initializer
+            # won the rename, verify its published state below.
+            try:
+                fresh.rename(field)
+            except OSError:
+                if not field.exists():
+                    raise
+            else:
+                status = "created"
+    require_field(field)
+    if status == "existing":
+        _storage_components(field)
+    return {"status": status, "project": str(project), "field": str(field),
+            "next": ["notebook", "--project", str(project), "encounter"]}
+
+
+def _save_encounter_cursor(path, cursor):
+    data = json.dumps(cursor, separators=(",", ":"))
+    if path is not None:
+        path.write_text(data, encoding="utf-8")
+        return path
+    # Allocate a private file only after a new observation has succeeded.
+    session = NamedTemporaryFile(mode="w", encoding="utf-8", prefix="nollm-encounter-",
+                                 suffix=".json", delete=False)
+    path = Path(session.name)
+    try:
+        with session:
+            session.write(data)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    return path
+
+
+def main(argv=None, *, default_field=None, notebook=False):
+    parser = argparse.ArgumentParser(
+        prog=f"{Path(sys.argv[0]).name} notebook" if notebook else None,
+        description=("Use the current project's sujiben/field. Start with init, then encounter. "
+                     "Continue with --cursor-file and the returned cursor_file path." if notebook else __doc__))
+    if notebook:
+        parser.add_argument("--project", type=Path, help="existing project root (default: current Git worktree root)")
+    else:
+        parser.add_argument("--field", type=Path, default=default_field, required=default_field is None,
+                            help="native workspace (explicit for project memory)")
     commands = parser.add_subparsers(dest="op", required=True)
+    commands.add_parser("recover", help="recover a pending reorganization only after the writer has stopped",
+                        description="Wait for the writer to finish or confirm it has stopped. "
+                                    "On that quiescent field, replay any pending reorganization.")
+    if notebook:
+        commands.add_parser("init", help="initialize or keep the native field, then run encounter",
+                            description="Initialize an empty notebook or keep the existing field. "
+                                        "Run encounter for its Surface and cursor_file.")
     browse = commands.add_parser("walk", help="observe a Surface page; selecting a physical candidate recalls its neighborhood")
     browse.add_argument("choices", nargs="*", help="successive candidate ids shown on pages, or next")
     browse.add_argument("--order", type=int, help="initial aggregation order; default: Access budget")
@@ -678,7 +787,10 @@ def main(argv=None, *, default_field=None):
     browse.add_argument("--via", choices=KERNELS, default="local")
     meet = commands.add_parser("encounter", help="share Surface, one locality and a Host decision for queries or propositions")
     meet.add_argument("choices", nargs="*", help="candidate IDs observed in this encounter or next; omit to reopen the current page")
-    meet.add_argument("--cursor-file", type=Path, required=True, help="disposable state for this encounter")
+    meet.add_argument("--cursor-file", type=Path, required=not notebook,
+                      help=("omit to begin a fresh observation; on every continuation, pass the "
+                            "previous result's absolute cursor_file" if notebook
+                            else "disposable state for this encounter"))
     meet.add_argument("--restart", action="store_true", help="start a new Surface traversal with this cursor file")
     meet.add_argument("--order", type=int, help="initial aggregation order; default: Access budget")
     meet.add_argument("--page-size", type=_surface_width, help="initial menu width (1 to 8); default: field configuration or adaptive Surface")
@@ -744,13 +856,36 @@ def main(argv=None, *, default_field=None):
     placement.add_argument("--reuse", help="ID of the current judgment supported by this new expression")
     write.add_argument("--cite", action="append", required=True, help="PATH#Lfirst-Llast (repeatable)")
     for command in (source, write):
-        provider = command.add_mutually_exclusive_group(required=True)
+        provider = command.add_mutually_exclusive_group(required=not notebook)
         provider.add_argument("--repo", type=Path, help="the source Git checkout paired with this field")
         provider.add_argument("--snapshot", type=Path, help="fixed portable source snapshot paired with this field")
         command.add_argument("--rev", default="HEAD", help="source revision for a new citation or direct --at window")
 
     args = parser.parse_args(argv)
-    if args.op == "save":
+    if notebook:
+        try:
+            project, args.field = _notebook_locations(args.project)
+            if args.op == "init":
+                print(json.dumps(_init_notebook(project, args.field), ensure_ascii=False, indent=2))
+                return
+            if not args.field.exists():
+                raise ValueError(f"no project notebook at {args.field}; run notebook init in the intended project")
+            require_field(args.field)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        needs_source = args.op in {"save", "source"} or (args.op == "encounter" and args.cite)
+        if needs_source and args.repo is None and args.snapshot is None:
+            if args.project is not None:
+                try:
+                    source_root = _worktree_root(project)
+                except (OSError, ValueError):
+                    source_root = None
+                if source_root != project:
+                    parser.error("this project is not a Git worktree root; select its --repo or --snapshot")
+            args.repo = project
+    if args.op == "recover":
+        result = recover(args.field)
+    elif args.op == "save":
         result = save(args.field, args.repo, args.rev, args.id, sys.stdin.read().strip(),
                       args.cite, args.at, args.revise, args.reuse, layer=args.layer,
                       write_policy_id=(EXPERIMENTAL_MULTILAYER_WRITE_POLICY_ID
@@ -759,16 +894,31 @@ def main(argv=None, *, default_field=None):
     elif args.op == "show":
         result = describe(args.field, args.id)
     elif args.op == "source":
-        snapshot = SourceSnapshot(args.snapshot) if args.snapshot is not None else None
-        if args.id is None:
-            commit = snapshot.revision(args.rev) if snapshot else _commit(args.repo, args.rev)
-            reference = f"{commit}:{args.at}"
-        else:
-            sources = describe(args.field, args.id)["sources"]
+        if args.id is not None:
+            # A fixed version owns its sources, including after revision or movement.
+            try:
+                statement = FileStatementStore(args.field).get(args.id)
+            except FileNotFoundError:
+                if not notebook:
+                    raise
+                parser.error(f"no saved Statement version {args.id!r} in this notebook. For a candidate, "
+                             "run notebook encounter CANDIDATE_ID --cursor-file CURSOR_FILE with the "
+                             "existing cursor_file; use a locality items[].id with notebook source --id.")
+            sources = _statement_provenance(statement)["sources"]
             if not 1 <= args.number <= len(sources):
                 raise IndexError(f"choose source 1..{len(sources)}")
             reference = sources[args.number - 1]
-        print(snapshot.excerpt(reference) if snapshot else excerpt(args.repo, reference))
+        try:
+            snapshot = SourceSnapshot(args.snapshot) if args.snapshot is not None else None
+            if args.id is None:
+                commit = snapshot.revision(args.rev) if snapshot else _commit(args.repo, args.rev)
+                reference = f"{commit}:{args.at}"
+            window = snapshot.excerpt(reference) if snapshot else excerpt(args.repo, reference)
+        except (ValueError, OSError) as error:
+            if notebook and args.id is not None:
+                parser.error(f"found Statement {args.id!r}; could not read its pinned source {reference!r}: {error}")
+            raise
+        print(window)
         return
     elif args.op == "walk":
         path = args.cursor_file
@@ -782,12 +932,16 @@ def main(argv=None, *, default_field=None):
                 path.write_text(json.dumps(result.pop("cursor"), separators=(",", ":")))
     elif args.op == "encounter":
         path = args.cursor_file
-        cursor = json.loads(path.read_text()) if path.exists() and not args.restart else None
         selected = next(((action, target) for action, target in (
             ("recall", args.recall), ("reuse", args.reuse), ("revision", args.revise),
             ("new", args.new), ("none", args.none), ("defer", args.defer),
             ("reorganize", args.reorganize),
         ) if target), None)
+        if path is None and (selected or args.choices or args.restart or args.descend is not None
+                             or args.ascend or args.id or args.cite or args.repo or args.snapshot
+                             or args.rev != "HEAD"):
+            parser.error("pass the previous result's cursor_file with --cursor-file to continue the encounter")
+        cursor = json.loads(path.read_text()) if path is not None and path.exists() and not args.restart else None
         if selected is not None and (cursor is None or args.choices or args.restart):
             parser.error("observe a locality with --cursor-file before choosing its outcome")
         if selected is not None and any(value is not None for value in
@@ -813,7 +967,18 @@ def main(argv=None, *, default_field=None):
                                    prepare_write=args.prepare_write, pressure=args.pressure)
             except ValueError as error:
                 parser.error(str(error))
-            path.write_text(json.dumps(result.pop("cursor"), separators=(",", ":")))
+            path = _save_encounter_cursor(path, result.pop("cursor"))
+            if notebook:
+                result["cursor_file"] = str(path.absolute())
+                if result["kind"] in {"surface", "physical"}:
+                    result["select_hint"] = ("Run notebook encounter CANDIDATE_ID --cursor-file CURSOR_FILE "
+                                             "using a candidates[].id and this cursor_file. At locality, "
+                                             "use an items[].id for notebook source --id.")
+                if result["kind"] == "locality" and not result["write_prepared"]:
+                    result["prepare_write_argv"] = [
+                        sys.executable, str(Path(sys.argv[0]).resolve()), "notebook", "--project",
+                        str(project), "encounter", "--cursor-file", result["cursor_file"], "--prepare-write",
+                    ]
         else:
             if selected[0] == "reorganize":
                 from local_reorganization import reorganize

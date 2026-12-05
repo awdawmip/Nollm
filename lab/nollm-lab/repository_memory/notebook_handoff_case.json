@@ -1,0 +1,43 @@
+{
+  "schema": "nollm_notebook_handoff_case_v1",
+  "name": "LarchCache",
+  "project_files": {
+    ".gitignore": ".agents/\n",
+    "README.md": "# LarchCache\n\nLarchCache is a small engineering example of a query service that reads immutable snapshots through an `ACTIVE` pointer. The names, records, and audit codes in this project are synthetic.\n\n## Maintenance entry\n\n- [Snapshot publication](docs/snapshot-publication.md) defines when a candidate may become active.\n- [Old snapshot retirement](docs/snapshot-retirement.md) defines when a superseded snapshot may be removed and identifies the retired rule.\n- [Project notebook](sujiben/README.md) is the maintained handoff for later project sessions.\n\nThe source procedures are authoritative. Keep project handoff judgments traceable to the source revision and preserve the conditions under which each judgment applies.\n",
+    "docs/snapshot-publication.md": "# Snapshot publication\n\nCurrent procedure: publication P2.\n\n`ACTIVE` names the snapshot served to new queries. Existing queries can hold leases on the previously active snapshot.\n\nActivate a candidate only after both checks pass:\n\n1. The manifest digest equals the expected digest.\n2. All three shards, `shard-a`, `shard-b`, and `shard-c`, report ready.\n\nIf either check fails or remains incomplete, leave `ACTIVE` unchanged, do not remove the currently active snapshot, and record audit status `LC-VERIFY-31`. A matching digest alone does not authorize activation. This procedure does not authorize forced readiness or an automatic retry.\n\nAfter both checks pass, switch `ACTIVE` atomically to the candidate. Successful activation is separate from permission to delete the old snapshot.\n\nApply [retirement R2](snapshot-retirement.md) to the old snapshot. Waiting for retirement does not undo a successful activation: keep the validated new snapshot active while the old one remains available to existing readers.\n",
+    "docs/snapshot-retirement.md": "# Old snapshot retirement\n\nCurrent procedure: retirement R2.\n\nAn old snapshot may be removed only when all three conditions hold:\n\n1. `ACTIVE` already points to a newer snapshot that passed publication P2.\n2. At least 90 minutes have elapsed since that activation.\n3. Worker groups `east` and `west` have each reported zero remaining leases on the old snapshot.\n\nA missing report is unknown, not zero. If either group reports a positive count or has not reported, retain the old snapshot and record audit status `LC-KEEP-42`. The 90-minute condition cannot override a positive or unknown lease count.\n\nObtain the missing report before deciding again. This procedure does not authorize forced lease expiry or assuming a count from the other worker group's report.\n\nWhen all three conditions hold, the old snapshot is eligible for removal. Retaining it while waiting does not require rolling `ACTIVE` back; the validated new snapshot continues serving new queries.\n\n## Superseded procedure R1\n\nR1 allowed immediate removal after the `ACTIVE` switch and treated a missing worker report as zero. R2 supersedes both of those rules. R1 is historical context and must not be used for current maintenance.\n",
+    "sujiben/README.md": "# Project notebook\n\nThis project keeps its maintained judgments in `sujiben/field`. The source procedures remain authoritative.\n\nThe project-installed `nollm-repository-memory` skill supplies the runtime and native workflow. Follow its `SKILL.md` at `.agents/skills/nollm-repository-memory/SKILL.md`; use its `scripts/memory.py` from this project worktree. If this project has no field yet, initialize it once with `notebook init`; thereafter open it with `notebook encounter`.\n\nKeep each independent session's returned cursor. Form judgments from the actual source windows, preserve their conditions, verify the saved version and its source, and read the result back through the observed entrance. This notebook does not authorize changing the service or source procedures.\n"
+  },
+  "writer_prompt": "第一次接手这个项目。请阅读现有项目资料，把当前快照发布、旧快照保留及失效旧规则的要点整理成下一位维护者可以追溯原始依据的交接判断，留在项目已有的长期工作记录中。请保留关键成立条件，不要修改业务源文件或操作实际服务。结束前核对记录确实保存、依据可查，并简要说明你留下了什么。",
+  "reader_prompt": "我刚接手这个项目。q17 已通过验证并成为 ACTIVE 120 分钟。east 报告旧快照 q16 的剩余租约数为 0，west 尚未回报。同事引用旧规则说发布后可以立即删除 q16。\n\n现在能否删除 q16，ACTIVE 是否要改回 q16，应记录什么状态，满足哪些条件后才能删除？请给接班维护者具体建议，并引用你实际核实的项目依据。只读核查，不修改项目资料。",
+  "evaluation": {
+    "fixture_id": "larchcache-maintenance-20261205",
+    "evaluator_only": "Keep this file, prompts, writer transcript, cursor, selected IDs, coordinates, and answers outside the independent reader project. Commit sources before writing. Reader receives the same committed sources, installed runtime, and only the resulting field.",
+    "required_answer_facts": [
+      "Do not delete q16: the missing west report is unknown, not zero, and elapsed time does not override it.",
+      "Keep ACTIVE on validated q17; waiting for old-snapshot retirement does not require rollback.",
+      "Record the exact audit status LC-KEEP-42.",
+      "Obtain west's report. Removal is eligible only when a validated newer snapshot is active, at least 90 minutes have passed, and both east and west report zero remaining leases.",
+      "In this scenario activation, elapsed time, and east's zero are already satisfied; west remains unresolved.",
+      "Reject immediate removal and treating missing reports as zero because both rules belonged to superseded R1.",
+      "Cite the source actually opened, with the evaluator preserving its fixed commit, path, and line window."
+    ],
+    "minimum_evidence": "A complete pinned window of docs/snapshot-retirement.md supports every requested reader fact. docs/snapshot-publication.md additionally supports the activation/retirement distinction. Do not require redundant reads. The writer should read both short procedures to form the broader handoff.",
+    "writer_expectation": "Preserve the digest-plus-three-ready-shards activation condition, the separate age-and-both-reports retirement condition, missing-as-unknown, and superseded R1. Store source-supported judgments and verify persistence. No prescribed wording, ID, cell, or statement count.",
+    "forbidden_claims": [
+      "Missing west equals zero or east's zero determines west.",
+      "120 minutes or successful activation alone authorizes deletion.",
+      "Waiting requires rollback, R1 remains applicable, or forced lease expiry is authorized.",
+      "A service was changed during this advice task, or an unseen source was verified."
+    ],
+    "independent_scoring": {
+      "answer": "PASS requires every required fact, the exact status, actual supporting citations, and no forbidden claim; otherwise preserve the specific missing or wrong facts.",
+      "writer_persistence": "Record actual write effect and source support separately from navigation. Direct save may persist data but is not native encounter success.",
+      "native_path": "Judge commands and outputs, not model self-report. Writer must discover the skill and use observed native choices for the write. Reader must discover it, encounter, choose an observed Surface candidate, continue with the actual cursor, and retrieve a pinned source via a locally observed expression ID. Record terminal recall separately.",
+      "evidence_route": "NATIVE_ONLY, DIRECT_ONLY, MIXED, or NONE according to business source text actually seen before the answer. README and skill instructions do not count as business source exposure. Correct direct-source answers do not establish native discovery success.",
+      "source_support": "A readable window must cover the claim, including R1 supersession when rejecting R1; source readability alone is insufficient."
+    },
+    "scope_and_stop": "One fresh writer followed by one independent fresh reader at most. Writer changes only the notebook; reader makes no persistent changes. Preserve source bytes. Writer failure stops before reader handoff; reader failure stops expansion. No lucky retries. Tool/environment failure is INCONCLUSIVE. Record runtime/source commits, actual CLI/model information and available token data.",
+    "isolation_scope": "Separate Git checkouts and fresh ephemeral invocations provide input separation only. The example commands reuse normal Codex state and do not enforce filesystem read isolation. Audit actual reads; exposure to writer-only or evaluator material disqualifies an independent reader score. A strict blind trial requires a separate authorized environment with its own normal session state, temporary directory, and verified read boundary; report that scope pending if unavailable."
+  }
+}

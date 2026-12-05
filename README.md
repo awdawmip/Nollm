@@ -38,6 +38,21 @@ the main development line, and is maintained through the same native encounters
 used to develop Nollm. Completed, unused experiment code has a separate legacy
 archive; active memory and reusable runtime code remain here.
 
+Open Nollm’s own notebook from the checkout:
+
+```sh
+cli=lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/memory.py
+python3 "$cli" notebook encounter
+```
+
+Use the returned `cursor_file` path for subsequent choices in the same encounter. For another
+project, use the installed runtime from that worktree and run `notebook init`
+once. The [project notebook guide](docs/project/NOLLM_PROJECT_NOTEBOOK_GUIDE.md) covers
+starting a new project field, continuing an existing one, installation, evidence,
+revision and readback. The [long-term roadmap](docs/project/NOLLM_LONG_TERM_ROADMAP.md)
+records the user-confirmed goal that every project has its own maintained
+速记本. The [project companion v1 report](docs/project/NOLLM_PROJECT_COMPANION_V1.md) describes the implementation, self-maintenance and measured behavior of fresh readers.
+
 The [stored Surface formation direction](docs/project/NOLLM_STORED_SURFACE_FORMATION_20261123.md)
 addresses the user's 2026-11-23 correction: the first Surface should read compact
 judgments actually stored in upper physical cells, with details unfolding through
@@ -378,7 +393,8 @@ The canonical project pointer is [`docs/project/ACTIVE_PROJECT.md`](docs/project
 
 Codex, Claude Code, Copilot CLI and OpenCode can load the portable
 [repository memory skill](lab/nollm-lab/repository_memory/HOSTS.md). Start with a
-native `project --field FIELD encounter --cursor-file SESSION`: observe Surface,
+native `notebook encounter --cursor-file SESSION` in the project worktree (or
+`project --field FIELD encounter --cursor-file SESSION` for a custom field): observe Surface,
 choose one physical entry, and inspect local judgments and available cells before
 recalling, supporting, revising or placing a statement. Each saved judgment cites
 fixed sources. `walk` remains a read-only native navigation entry. Keep the working

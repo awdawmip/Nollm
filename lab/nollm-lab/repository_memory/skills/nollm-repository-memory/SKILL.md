@@ -7,11 +7,43 @@ description: "用 Nollm 原生场理解和维护本地 Git 项目记忆。适用
 
 使用正在加载的本 skill 的 `scripts/memory.py`。需要 Python 3.11+；Git 来源使用 Git，
 显式便携来源快照可直接回源。
-普通项目记忆统一走 `project --field FIELD encounter`；进取数论的已有研究场走
+标准项目速记本从 `notebook encounter` 观察，自定义场从
+`project --field FIELD encounter` 观察，进取数论的已有研究场走
 `em --field FIELD encounter`。Host 负责理解、选择入口和判断新内容的关系，Core 执行几何与持久化，
 Access 返回正文及固定来源。
 
 ## 打开持续使用的场
+
+先看项目指南中约定的场路径。使用 `sujiben/field` 和 Codex 项目级安装时，
+从 Git 工作树根目录或任意子目录打开已有场：
+
+```sh
+cli="$(git rev-parse --show-toplevel)/.agents/skills/nollm-repository-memory/scripts/memory.py"
+python3 "$cli" notebook encounter
+```
+
+若项目确定要新建场，把末尾的 `encounter` 换为 `init`，然后执行回执的下一条命令。
+其他安装位置使用当前 skill 目录的 `scripts/memory.py`。初次观察自动分配独立的临时
+cursor 文件。每个可继续的结果都会给出 `cursor_file` 的绝对路径。
+下一次工具调用或新 shell 直接复制这条路径和本次显示的候选 ID，运行
+`notebook encounter CANDIDATE_ID --cursor-file PATH_FROM_RESULT`。观察、准备写入和终结都传
+同一路径；新 shell 也重新给出实际的 CLI 路径。若相遇丢失，重新执行 `notebook encounter`
+并选择新显示的候选，再通过该局部的 `--new`、`--reuse` 或 `--revise` 写入。
+
+到达 `kind: locality` 后，`descent_candidates` 用于沿覆盖下降。要新增判断，直接执行
+局部回执中的完整命令参数 `prepare_write_argv`，从新结果的 `cells` 中选择合适的
+`id` 传给 `--new`。写入的正文通过标准输入传入，如
+`notebook encounter --cursor-file PATH_FROM_RESULT --new CELL_ID --id VERSION_ID --cite 'PATH#Lfirst-Llast' < judgment.txt`。
+`--reuse` 和 `--revise` 选择本次遇到的判断 ID，正文也从标准输入读取。
+
+依据已有判断回答项目前，实际执行 `notebook source --id STATEMENT_ID`，必要时加
+`--number N`，核对返回的固定提交、行号与原文是否支持结论。工作树内的当前文件可以另行核对。
+形成首条判断时先用 `notebook source --at 'PATH#Lfirst-Llast'` 阅读将要引用的窗口。
+操作其他目录时用 `notebook --project DIR` 指定已有项目根；非 Git 项目使用显式
+`--snapshot` 或 `--repo` 回源。初始化空场后，Host 通过真实来源窗口形成首条判断。
+
+以下示例展示对自定义场使用的显式接口。标准布局可把 `project --field "$field"`
+替换为 `notebook`，其余相遇和读写操作相同。
 
 沿用项目已有的场路径，并分别指定对应的源码仓库。场保留已接受的几何位置、占用、
 当前绑定和连接；升级或重新安装 skill 后继续打开同一工作场。
@@ -21,7 +53,7 @@ Access 返回正文及固定来源。
 cli='/absolute/path/to/nollm-repository-memory/scripts/memory.py'
 repo='/absolute/path/to/source-repository'
 field='/absolute/path/to/project-field'
-session='/tmp/nollm-encounter.json'
+session="$(mktemp -d)/cursor.json"
 python3 "$cli" project --field "$field" encounter --cursor-file "$session"
 ```
 
@@ -43,6 +75,10 @@ python3 "$cli" project --field "$field" encounter "$candidate_id" --cursor-file 
 还有未显示的表达，两者分别报告。在局部页面阅读完整判断与条件。
 根据其中的正文、来源和可用位置作语义决定。运行脚本的助手就是 Host；程序不会
 按任务词、文件名、来源重合或固定分数替你选择。
+
+若两个入口都符合问题，分别用独立游标进入，比较两处实际展示的条件，再选择下一步。
+遇到 `sources_truncated: true` 时，用 `notebook show STATEMENT_ID` 查看全部引用，
+再按文件和行窗选择 `notebook source --id STATEMENT_ID --number N`。
 
 不传新选择会恢复当前页或同一个局部。`--restart` 重新开始一次观察。
 会话文件只保留临时导航和入口参数，可丢弃；它不是长期的“问题→位置”路由。

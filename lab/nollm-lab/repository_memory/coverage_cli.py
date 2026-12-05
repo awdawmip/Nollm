@@ -76,6 +76,17 @@ def require_field(field):
         raise ValueError(f"native Core state missing at {field}")
 
 
+def has_pending_reorganization(field):
+    return (Path(field) / "access/reorganization.pending.json").exists()
+
+
+def require_settled_field(field):
+    if has_pending_reorganization(field):
+        raise ValueError("current view unavailable while a reorganization is pending. "
+                         "Wait for the writer to finish. If the writer has stopped, "
+                         "use the recover command on the quiescent field.")
+
+
 def _start_surface(navigator, field, scope, order, budget, adaptive):
     # Keep narrow menus when the ordinary Access selection fits. Only plan a
     # different start when every allowed order overflowed at the narrow width.

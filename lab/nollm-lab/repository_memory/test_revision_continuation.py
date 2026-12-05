@@ -1,7 +1,9 @@
 """Real temporary fields only; no production notebook or remote writes."""
 from pathlib import Path
+from contextlib import redirect_stdout
 import hashlib
 import importlib
+import io
 import json
 import subprocess
 import tempfile
@@ -92,6 +94,17 @@ class RevisionContinuationTests(unittest.TestCase):
         continuation = research.describe(self.field, "note.v1")["continuation"]
         self.assertEqual(continuation["status"], "unique")
         self.assertEqual(continuation["candidates"], [{"id": "note.v2", "cell": [0, 4, -2]}])
+
+    def test_source_for_old_version_needs_only_its_immutable_statement(self):
+        implementation = importlib.import_module(research.describe.__module__)
+        output = io.StringIO()
+        with patch.object(implementation, "FileHandleStore", side_effect=AssertionError("binding lookup")), \
+             patch.object(FileStatementStore, "get", autospec=True, side_effect=FileStatementStore.get) as reads, \
+             redirect_stdout(output):
+            implementation.main(["--field", str(self.field), "source", "--id", "note.v0",
+                                 "--repo", str(self.repo)])
+        self.assertEqual(output.getvalue(), f"{self.old_source}\n1\toriginal source statement\n")
+        self.assertEqual([call.args[1] for call in reads.call_args_list], ["note.v0"])
 
     def test_shared_local_atom_id_does_not_create_false_successor(self):
         self.add_physical_candidate("unrelated.collision", "other proposition", (), (5, 0))

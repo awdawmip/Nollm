@@ -6,6 +6,7 @@ import sys
 
 
 NATIVE_TOOLS = {
+    "notebook": "project_memory.py",
     "project": "project_memory.py",
     "em": "enterprise_math/research.py",
 }
@@ -36,12 +37,14 @@ LEGACY_COMMANDS = {
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="Native memory: project --field FIELD encounter --cursor-file SESSION. "
-               "project/em use Surface and a Host-selected physical entry; "
+        epilog="From a project worktree, use notebook init once, then notebook encounter. "
+               "Continue with --cursor-file and the returned absolute cursor_file. For a custom field use "
+               "project --field FIELD encounter --cursor-file SESSION. "
+               "Native memory uses Surface and a Host-selected physical entry; "
                "aux and baseline are separate, opt-in workflows.",
     )
     parser.add_argument("command", choices=(*NATIVE_TOOLS, "aux", "baseline"),
-                        help="project: native field; em: native research field; "
+                        help="notebook: project-owned field; project: explicit native field; em: native research field; "
                              "aux: source/geometry tools; baseline: heuristic comparisons")
     if len(sys.argv) > 1 and sys.argv[1] in LEGACY_COMMANDS:
         old = sys.argv[1]
@@ -81,7 +84,11 @@ def main():
         sys.path[:0] = [str(runtime), str(packages / "nollm-core" / "src"),
                         str(packages / "nollm-access" / "src")]
 
-    runpy.run_path(str(runtime / target), run_name="__main__")
+    if args.command in {"notebook", "project"}:
+        from project_memory import main as project_main
+        project_main(notebook=args.command == "notebook")
+    else:
+        runpy.run_path(str(runtime / target), run_name="__main__")
 
 
 if __name__ == "__main__":

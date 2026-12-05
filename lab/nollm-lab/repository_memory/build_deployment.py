@@ -29,7 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--field", type=Path, default=ROOT / "field",
                         help="native field; put this option before the command")
-    parser.add_argument("command", choices=("encounter", "walk", "show", "source", "save",
+    parser.add_argument("command", choices=("encounter", "walk", "show", "source", "save", "recover",
                                             "storage", "links", "stitch", "unstitch", "find", "local-p8"))
     parser.add_argument("arguments", nargs=argparse.REMAINDER)
     args = parser.parse_args()

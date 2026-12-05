@@ -79,9 +79,15 @@ def test_revision_binding_failure_restores_old_current_and_discards_new_statemen
     new = MemoryStatement("meeting:thursday", "Project weekly meeting is Thursday at 3 PM; Tuesday is cancelled.")
     with AccessMemoryLoop(tmp_path) as loop:
         first = loop.apply_placement(old, placement(old.statement_id, "expand_surface", "placement:expand:0"), "new")
-        def fail(*_args: object) -> None:
+        replace_handles = FileHandleStore.replace_handles
+
+        def fail_after_binding_write(*args, **kwargs):
+            # The rollback uses this same port to restore the previous binding.
+            monkeypatch.setattr(FileHandleStore, "replace_handles", replace_handles)
+            replace_handles(*args, **kwargs)
             raise OSError("injected binding failure")
-        monkeypatch.setattr(FileHandleStore, "revise_current", fail)
+
+        monkeypatch.setattr(FileHandleStore, "replace_handles", fail_after_binding_write)
         raw = placement(new.statement_id, "revision_current", "placement:existing:0", handle=first["handle"])
         provisional = loop.apply_placement(new, raw, "revision-failure", CELL)
         with pytest.raises(OSError, match="injected binding failure"):
@@ -89,6 +95,7 @@ def test_revision_binding_failure_restores_old_current_and_discards_new_statemen
         assert loop.binding(old.statement_id)["current_statement_id"] == old.statement_id
         assert loop.local_context([first["handle"]["geometry_address"]], "after-failure")[0]["content_utf8"] == old.content_utf8
     assert not FileStatementStore(tmp_path).exists(new.statement_id)
+    assert FileStatementStore(tmp_path).get(old.statement_id) == old
     with AccessMemoryLoop(tmp_path) as loop:
         assert loop.binding(old.statement_id)["current_statement_id"] == old.statement_id
 

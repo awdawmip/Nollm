@@ -6,26 +6,25 @@
 
 ## 打开并继续使用
 
-在仓库根目录运行：
+在 Nollm 仓库根目录打开现有速记本。
 
 ```bash
 python3 lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/memory.py \
-  project --field sujiben/field encounter \
-  --cursor-file /tmp/nollm-sujiben.json
+  notebook encounter
 ```
 
-阅读返回的已保存正文预览。在同一命令的 `encounter` 后加入本次实际显示的候选 ID；需要下一页时加入 `next`。单物理成员候选显示 `physical_cell`，选择后直接进入 `locality`；多成员继续逐步选择。局部默认读取完整当前正文、固定来源和实际下降候选。准备新增或搬移时，先在同一会话执行 `--prepare-write` 观察写格；需要支撑建议时再显式 `--pressure`。预览的 `text_truncated` 表示正文被截短，`truncated` 表示该候选还有表达未展示。`project` 与 `em` 命令都需要显式指定 `--field`。
+读取返回的首屏预览，同时把 `cursor_file` 的绝对路径记为 `session`。选择一个本次看到的候选后，运行同一脚本的 `notebook encounter CANDIDATE_ID --cursor-file "$session"`，后续可复用回复中的路径。需要下一页时用 `next` 代替候选 ID。单物理成员候选显示 `physical_cell`，选择后直接进入 `locality`；多成员继续逐步选择。局部默认读取完整当前正文、固定来源和实际下降候选。准备新增或搬移时，按返回的 `prepare_write_argv` 参数执行准备命令，观察此次局部的可写格。需要支撑建议时再显式 `--pressure`。预览的 `text_truncated` 表示正文被截短，`truncated` 表示该候选还有表达未展示。从仓库子目录调用同一脚本的绝对路径，CLI 会按 Git 工作树根目录定位场。新项目使用 `notebook init` 创建空场，具体用法见[项目速记本指南](../docs/project/NOLLM_PROJECT_NOTEBOOK_GUIDE.md)。使用自选场的 `project` 与 `em` 命令继续显式指定 `--field`。
 
 翻页后仍可选择本次相遇已经显示过的候选。程序重开原生页核对候选，并将额外
 读取计入当前预算；选定物理入口后清除临时页历史。`--page-size` 的范围为1–8。
 升级前未记录页历史的游标，需要重新开始相遇观察。
 
-当前场已形成三层：L−2 保存8条完整短判断，共401 UTF-8字节；L−1 保存12条条件和使用关系，共2,397字节；L0 保留23条详细判断，共22,367字节。默认入口只展示 L−2，选择一个物理入口后先展开相邻 L−1，再按实际显示的 `descent_candidates` 选择下一观察位置。下面的 `CELL_ID` 必须替换为本次实际显示的格 ID：
+当前场已形成三层：L−2 保存8条完整短判断，共398 UTF-8字节；L−1 保存12条条件和使用关系，共2,394字节；L0 保留23条详细判断，共22,658字节。默认入口只展示 L−2，选择一个物理入口后先展开相邻 L−1，再按实际显示的 `descent_candidates` 选择下一观察位置。下面的 `CELL_ID` 必须替换为本次实际显示的格 ID：
 
 ```bash
 python3 lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/memory.py \
-  project --field sujiben/field encounter \
-  --cursor-file /tmp/nollm-sujiben.json --descend CELL_ID
+  notebook encounter \
+  --cursor-file "$session" --descend CELL_ID
 ```
 
 `--ascend` 沿当前观察路径返回一层。整个相遇的 `entry` 保持为最初选定的物理入口，`focus` 随下降或返回而改变；多个上层可覆盖同一份下层正文。入口层和局部可写层分别由 `--surface-layers`、`--layers` 控制，本场默认值在 `field/access/encounter.json` 中保存。当前默认 `steps=1, via=downward`；`steps=0` 可严格只读当前格，直到显式下降。
@@ -57,10 +56,10 @@ python3 lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/m
 
 ```bash
 python3 lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/memory.py \
-  project --field sujiben/field show STATEMENT_ID
+  notebook show STATEMENT_ID
 
 python3 lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/memory.py \
-  project --field sujiben/field source --id STATEMENT_ID --number 1 --repo .
+  notebook source --id STATEMENT_ID --number 1
 ```
 
 一条表达可以引用多个窗口，`--number` 逐一展开。`current` 只说明当前绑定；它不表示该理解已经对最新源码复核。支持表达有自己的正文和来源，历史版本也继续可读。源码变更后，先回到受影响的局部理解和真实源码，再决定维持、支持、原位修订或新增；不要仅因为仓库 HEAD 改变就重写全部理解。
@@ -104,3 +103,5 @@ python3 lab/nollm-lab/repository_memory/skills/nollm-repository-memory/scripts/m
 `a30dafca` 原位修订五条已遇到判断，保留原81份表达，现有86份版本。
 两个相遇各自从原入口读回，随后全部43条当前判断、23条详情重新逐层返回。
 43个handle、41个占用格、两条桥、入口与容量配置保持。
+
+[项目伴生版本的自举记录](PROJECT_COMPANION_MAINTENANCE_20261202.md)说明本版怎样使用已有场开展研发、修订项目入口与写入判断、支持故障恢复判断，并从原有入口重新核对当前正文、历史与固定原文。

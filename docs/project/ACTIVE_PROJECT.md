@@ -1,6 +1,6 @@
 # Active Project Basis
 
-Repository memory feedback cycle, updated 2026-11-25.
+Repository memory feedback cycle, updated 2026-12-05.
 
 The V3.14 native OpenClaw memory-slot baseline and parity-preserving Q40 phase
 kernel are merged on main through PR #4 at `e798a72b34f1d62725cc31163a4e5ee144656932`.
@@ -30,6 +30,56 @@ gaps separately; batch acceptance does not establish functional readiness or ful
 migration. Canceled operations remain canceled. Actual access denials and platform
 restrictions remain binding; this scope does not authorize bypassing them or
 resuming canceled calls.
+
+## Current priority: a notebook for every project
+
+On 2026-12-01 the user confirmed the long-term goal: every project should carry
+and maintain its own Nollm 速记本. Each project owns its field, sources and history;
+Nollm provides the shared implementation and usage protocol. The
+[long-term roadmap](NOLLM_LONG_TERM_ROADMAP.md) records this direction and the
+[project notebook guide](NOLLM_PROJECT_NOTEBOOK_GUIDE.md) gives the runnable use.
+
+The current stage is project-companion technical validation: make new-project
+onboarding, existing-field continuation, source retrieval, rooted readback,
+revision/history, restart and project isolation work in actual use. Validate the
+code and instructions together, then continue trials in our own projects. The
+first trials use Nollm's notebook and the existing independent global-content
+field. The global knowledge scheme and canonical entry remain unchanged.
+
+The [project companion v1](NOLLM_PROJECT_COMPANION_V1.md) adds the worktree
+entry, pinned-source improvements, native self-maintenance and fresh-reader
+comparisons on both a synthetic project and this project's original field.
+
+The 2026-12-05 continuation verifies linked-worktree isolation in the installed
+CLI and retains it in the focused six-test module. The fresh ordinary-prompt
+Codex case is prepared, but this execution environment failed before model
+startup; its status is `INCONCLUSIVE_ENVIRONMENT`. Continue from the concrete
+[local-agent handoff](tasks/NOLLM_LOCAL_AGENT_HANDOFF_20261128.md) and the
+[fresh-case instructions](../../lab/nollm-lab/repository_memory/NOTEBOOK_CODEX_HANDOFF_20261202.md#fresh-ordinary-prompt-case).
+Historical Codex successes and failures remain separate evidence.
+
+The [2026-12-01 validation report](NOLLM_PROJECT_NOTEBOOK_VALIDATION_20261201.md)
+records this stage's actual fixes, tests and copy-only trials. Python/installed
+CLI results, a real LLM's native encounter, and a named harness live run are
+different evidence scopes. The user goal does not imply every project has
+already been provisioned or every harness has passed.
+
+## Current review and local execution plan
+
+The [2026-11-28 architecture review](NOLLM_ARCHITECTURE_REVIEW_20261128.md)
+examines the active paths at `d6e5e5c54a6c542bf66345b6f8f72bb9f3151e3d`.
+The [test–optimization plan](tasks/NOLLM_TEST_OPTIMIZATION_PLAN_20261128.md)
+and [local-agent handoff](tasks/NOLLM_LOCAL_AGENT_HANDOFF_20261128.md) define
+the user's next local execution: current regressions, complete rooted readback,
+shared CLI/provider encounter behavior, same-content quality comparisons, actual
+growth costs and an explicit same-profile production-p8 candidate.
+The repository-memory CLI and OpenClaw memory-slot currently use different
+orchestration paths; their integration and new independent evaluation remain
+execution work. The current notebook stage selects the relevant onboarding,
+read/write/source and project-isolation work from that plan; shared provider,
+large-scale performance and production-p8 work remain later independent work.
+The existing global-knowledge scheme and normal entry remain unchanged while
+private real-content trials use independent field copies.
 
 ## Fixed functional test snapshot
 
@@ -349,7 +399,7 @@ The [independent intake audit](../../lab/nollm-lab/repository_memory/enterprise_
 - Preserved V3.12 capability record: [AOLD_UNIFIED_FIELD_ENCOUNTER_REPORT.md](AOLD_UNIFIED_FIELD_ENCOUNTER_REPORT.md)
 - Current mathematical unit, derivation, executable gates and limitations: [Ideal overlap enclosures](../architecture/CERTIFIED_OVERLAP.md)
 
-## Retained production kernel contract
+## Retained PR #4 kernel derivation (historical)
 
 `parity_preserving_q40_phase_kernel_v1` factors the admitted 96-sample algorithm
 into two directional stencils and counted relative footprints. With S=2^40,
@@ -364,6 +414,12 @@ implementation is exactly equivalent to the predecessor's bounded approximation;
 it is not exact real-area Coverage and is not eight translation templates.
 PR #4 records the completed 394-test and ownership/asset admission. Its original
 implementation derivation remains in Git history and the PR; it is not restarted.
+
+The current Core implementation is `parity_preserving_q40_residual_mask_kernel_v2`.
+It retains the Q40/96 sampled outputs and adds labeled residual projection masks;
+see the [residual implementation](NOLLM_EM_RESIDUAL_ALGORITHM_IMPROVEMENT_20261122.md)
+and the fixed test snapshot above. The v1 description in this section records the
+completed PR #4 derivation, rather than the current implementation label.
 
 ## Retained Lab unit and functional admission gates
 

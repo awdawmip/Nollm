@@ -112,6 +112,22 @@ class EncounterLocalCostTests(unittest.TestCase):
         self.assertTrue(all("text" not in item for item in observations.values()))
         self.assertTrue(any(item["writable"] for item in lower["cursor"]["observed_cells"]))
 
+    def test_recall_after_ascent_reports_where_the_version_was_observed(self):
+        self.save("root", -1)
+        self.save("detail")
+        root = self.enter(layers=(-1, 0), surface_layers=(-1,), via="downward", compact=True)
+        lower = encounter(self.field, cursor=root["cursor"], descend="cell:0:0:0")
+        returned = encounter(self.field, cursor=lower["cursor"], ascend=True)
+        result = decide(self.field, returned["cursor"], "recall", "detail")
+        self.assertEqual(result["focus_path"], [root["entry"]])
+        self.assertEqual(result["item"]["observed_focus_path"], [root["entry"], lower["focus"]])
+        self.assertEqual(result["item"]["via"], ())
+
+        legacy = dict(lower["cursor"])
+        del legacy["observed_items"]
+        reopened = decide(self.field, legacy, "recall", "detail")
+        self.assertEqual(reopened["item"]["observed_focus_path"], lower["focus_path"])
+
     def test_deep_focus_keeps_local_write_window_and_unconfigured_budget_visible(self):
         self.save("entry")
         self.save("deep", 9)

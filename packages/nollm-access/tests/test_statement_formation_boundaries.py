@@ -26,7 +26,7 @@ def test_formation_ast_has_no_semantic_or_geometry_surface() -> None:
 
 
 def test_core_snapshot_trace_do_not_import_formation() -> None:
-    roots = [ROOT / "packages/nollm-core", ROOT / "packages/nollm-snapshot", ROOT / "packages/nollm-trace"]
+    roots = [ROOT / "packages" / name / "src" for name in ("nollm-core", "nollm-snapshot", "nollm-trace")]
     for package_root in roots:
         for path in package_root.rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))

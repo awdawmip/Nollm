@@ -2,7 +2,7 @@ import inspect
 
 import pytest
 
-from nollm_access import AccessMemoryLoop, FileHandleStore, FileStatementStore, MemoryStatement
+from nollm_access import AccessConsistencyError, AccessMemoryLoop, FileHandleStore, FileStatementStore, MemoryStatement
 from nollm_core import CoreRuntime
 
 
@@ -162,12 +162,63 @@ def test_candidate_rejection_and_frontier_failure_leave_no_statement(tmp_path, m
 @pytest.mark.parametrize("failure_owner", ["core", "handle"])
 def test_core_and_handle_failures_roll_back_without_orphan(tmp_path, monkeypatch, failure_owner):
     if failure_owner == "core":
-        monkeypatch.setattr(CoreRuntime, "put", lambda *_args: (_ for _ in ()).throw(OSError("core failure")))
+        owner, operation = CoreRuntime, "apply_batch"
     else:
-        monkeypatch.setattr(FileHandleStore, "put", lambda *_args: (_ for _ in ()).throw(OSError("handle failure")))
+        owner, operation = FileHandleStore, "replace_handles"
+    write = getattr(owner, operation)
+
+    def fail_after_write(*args, **kwargs):
+        monkeypatch.setattr(owner, operation, write)
+        write(*args, **kwargs)
+        raise OSError(f"{failure_owner} failure")
+
+    monkeypatch.setattr(owner, operation, fail_after_write)
     with AccessMemoryLoop(tmp_path) as loop:
         with pytest.raises(OSError, match=f"{failure_owner} failure"):
             apply(loop, "failed", "failed", "expand_surface", "placement:expand:0")
     assert not FileStatementStore(tmp_path).exists("failed")
+    with pytest.raises(KeyError):
+        FileHandleStore(tmp_path).get("failed")
+    with CoreRuntime(tmp_path) as core:
+        assert core.placement_count() == 0
+
+
+@pytest.mark.parametrize("mode", ["single", "batch"])
+def test_uncertain_placement_keeps_original_through_reopen(tmp_path, monkeypatch, mode):
+    statement = MemoryStatement("candidate", "An original still needed by a pending placement.")
+    replace_handles = FileHandleStore.replace_handles
+
+    def lost_acknowledgement(*args, **kwargs):
+        replace_handles(*args, **kwargs)
+        raise OSError("binding acknowledgement lost")
+
+    def unavailable_rollback(*args):
+        raise OSError("rollback unavailable")
+
+    with AccessMemoryLoop(tmp_path) as loop, monkeypatch.context() as fault:
+        fault.setattr(FileHandleStore, "replace_handles", lost_acknowledgement)
+        fault.setattr(FileHandleStore, "import_handle_state", unavailable_rollback)
+        fault.setattr(CoreRuntime, "import_cell_state", unavailable_rollback)
+        if mode == "single":
+            with pytest.raises(AccessConsistencyError) as rejected:
+                apply(loop, statement.statement_id, statement.content_utf8, "expand_surface", "placement:expand:0")
+            assert rejected.value.commit_state == "commit_state_unknown"
+        else:
+            view = loop.batch_placement_view("observe")
+            decision = {"statement_id": statement.statement_id, "outcome": "apply",
+                        "action": "expand_surface", "candidate_id": view["candidates"][0]["candidate_id"],
+                        "reason_text": "fixture"}
+            result = loop.apply_batch_placements([statement], [decision], "batch", view["view_fingerprint"])
+            assert result["outcomes"][0]["commit_state"] == "commit_state_unknown"
+        handle = FileHandleStore(tmp_path).get(statement.statement_id)
+        with CoreRuntime(tmp_path) as core:
+            assert core.get(handle).payload_utf8 == statement.content_utf8
+        assert FileStatementStore(tmp_path).get(statement.statement_id) == statement
+        assert (tmp_path / "access/reorganization.pending.json").is_file()
+
+    with AccessMemoryLoop(tmp_path) as reopened, pytest.raises(KeyError):
+        reopened.binding(statement.statement_id)
+    assert not (tmp_path / "access/reorganization.pending.json").exists()
+    assert FileStatementStore(tmp_path).get(statement.statement_id) == statement
     with CoreRuntime(tmp_path) as core:
         assert core.placement_count() == 0
