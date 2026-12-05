@@ -1,6 +1,6 @@
 # Active Project Basis
 
-Repository memory feedback cycle, updated 2026-12-01.
+Repository memory feedback cycle, updated 2026-12-05.
 
 The V3.14 native OpenClaw memory-slot baseline and parity-preserving Q40 phase
 kernel are merged on main through PR #4 at `e798a72b34f1d62725cc31163a4e5ee144656932`.
@@ -49,6 +49,14 @@ field. The global knowledge scheme and canonical entry remain unchanged.
 The [project companion v1](NOLLM_PROJECT_COMPANION_V1.md) adds the worktree
 entry, pinned-source improvements, native self-maintenance and fresh-reader
 comparisons on both a synthetic project and this project's original field.
+
+The 2026-12-05 continuation verifies linked-worktree isolation in the installed
+CLI and retains it in the focused six-test module. The fresh ordinary-prompt
+Codex case is prepared, but this execution environment failed before model
+startup; its status is `INCONCLUSIVE_ENVIRONMENT`. Continue from the concrete
+[local-agent handoff](tasks/NOLLM_LOCAL_AGENT_HANDOFF_20261128.md) and the
+[fresh-case instructions](../../lab/nollm-lab/repository_memory/NOTEBOOK_CODEX_HANDOFF_20261202.md#fresh-ordinary-prompt-case).
+Historical Codex successes and failures remain separate evidence.
 
 The [2026-12-01 validation report](NOLLM_PROJECT_NOTEBOOK_VALIDATION_20261201.md)
 records this stage's actual fixes, tests and copy-only trials. Python/installed

@@ -1,49 +1,63 @@
-# 本地 agent 交接：执行本 PR 的测试—优化计划
+# Local-agent handoff: project-notebook validation
 
-日期：2026-11-28（Asia/Hong_Kong）。这是用户明确要求的本地运行任务。
+Updated 2026-12-05 (Asia/Hong_Kong). This continues the user's authorized local execution in [PR #8](https://github.com/awdawmip/Nollm/pull/8).
 
-更新：2026-12-01。当前先执行**项目伴生速记本技术验证**，落实用户“每个项目都自带速记本”的长期目标。接续入口为[使用指南](../NOLLM_PROJECT_NOTEBOOK_GUIDE.md)和[本轮技术验证报告](../NOLLM_PROJECT_NOTEBOOK_VALIDATION_20261201.md)；长期方向见[路线](../NOLLM_LONG_TERM_ROADMAP.md)。先复用本轮已完成修复和实测，推进剩余当前阶段，再根据实际需求继续完整计划的其他工作包。
+## Current objective
 
-## 目标与交付
+Every project should own and maintain its own Nollm 速记本: its field, sources, judgments, and history. The shared runtime opens and maintains those project-owned files. The current stage is project-companion technical validation and trials in our own projects. The existing global-knowledge scheme and canonical entry remain unchanged; any real global-content experiment uses an independent field copy.
 
-完成 Nollm 的基线测试、问题定位、代码优化和复验；把实际候选、必要测试及执行结果回传到本 PR。主任务入口是[完整计划](NOLLM_TEST_OPTIMIZATION_PLAN_20261128.md)，[已完成的架构审核](../NOLLM_ARCHITECTURE_REVIEW_20261128.md)说明现有证据和重点缺口。
+Start from [ACTIVE_PROJECT](../ACTIVE_PROJECT.md), the [project notebook guide](../NOLLM_PROJECT_NOTEBOOK_GUIDE.md), and the [companion v1 report](../NOLLM_PROJECT_COMPANION_V1.md). The [long-term roadmap](../NOLLM_LONG_TERM_ROADMAP.md) records the product direction. The [architecture review](../NOLLM_ARCHITECTURE_REVIEW_20261128.md) and [full test–optimization plan](NOLLM_TEST_OPTIMIZATION_PLAN_20261128.md) remain the wider program; the immediate task below is one bounded, fresh writer–reader handoff.
 
-在已授权范围内选择合适实现与实验方法，持续完成可执行工作。按真实依赖组织任务；不需要为普通可逆实现选择再次等待用户确认。结果必须区分已运行、失败、未运行和具体部分完成范围。
+## Evidence to reuse
 
-## 当前状态
+| Scope | Recorded evidence and limit |
+|---|---|
+| Shared main baseline | `d6e5e5c54a6c542bf66345b6f8f72bb9f3151e3d`; the architecture review refers to this baseline. |
+| Current continuation input | PR #8 at [`1cc5c184262d1453520d0e87b6e997ba2604ed4d`](https://github.com/awdawmip/Nollm/tree/1cc5c184262d1453520d0e87b6e997ba2604ed4d). Preserve the later commits and existing work; do not restart from the December 1 `e5cc2c3` candidate. Record the actual delivered candidate and worktree changes for the next run. |
+| Earlier actual Codex execution | The [Codex handoff record](../../../lab/nollm-lab/repository_memory/NOTEBOOK_CODEX_HANDOFF_20261202.md) includes real installed CLI sessions. At `952a942`, a full-model writer completed a native write and an independent reader retrieved its fixed source. Early mini answers used direct worktree reads; a `20c0146` mini replay completed a native write but failed to retrieve the source using the correct expression ID. These are different outcomes, not a blanket harness `NOT_RUN`. |
+| Historical larger engineering run | The companion report's **480 passing tests and 144 passing subtests** belong to runtime `22770da9d2c78cf195433b9c61a699ac3224f9c6`. The 33-test project run and installed-package verification reported there are also historical. Do not present them as a new run of the current candidate. |
+| December 5 focused worktree check | The full `test_companion_cli.py` module passed **6/6 in 9.456 s**, using the `1cc5c184` runtime plus one new linked-worktree regression. It checks separate project roots, pinned source selection, independent cursors, cross-field rejection, and stale-choice handling. This is installed CLI evidence, not model behavior. |
+| Independent reading and self-maintenance | Reuse the [API reader trial](../../../lab/nollm-lab/repository_memory/NOTEBOOK_READER_TRIAL_20261202.md) and [native maintenance record](../../../sujiben/PROJECT_COMPANION_MAINTENANCE_20261202.md). The API Host is a different execution surface from Codex. Known development questions and replays cannot become new blind results. |
 
-- 审核基线：`awdawmip/Nollm@d6e5e5c54a6c542bf66345b6f8f72bb9f3151e3d`。
-- 本 PR 的初始交付提供审核、计划和交接；2026-12-01 增量加入项目速记本代码修复、使用指南与技术验证，实际范围见报告。完整产品套件、新独立题、性能与指定 harness Live 不能由该阶段结果推定已完成。
-- 当前 Core 是 Q40/96 residual_mask_v2。Lab 局部 p8/96 的规范单位、锚和完整地址分离已有实现；生产低精度候选需要同物理 profile 的新比较。
-- 仓库 CLI 已有 stored Surface、单入口相邻下降、read-first、分页和局部重组；OpenClaw memory-slot 的另一条 orchestration 尚未完整接入这些能力。
-- 旧页候选选择、downward NEW 和 unknown-commit Evidence 清理已有修复与回归，先复用证据，不重做历史任务。
-- 私有旧独立试验的 23 题已经是开发回归。其汇总为 8 full / 13 partial / 2 justified_unconfirmed，不能作新盲测或整体 100% 正确率。
+Core remains Q40/96. The existing Lab local-p8 path, CLI/provider orchestration convergence, concurrent writing, and scale experiments have their own acceptance work in the full plan. They are not prerequisites for this bounded project handoff and are not established by it.
 
-## 输入与执行环境
+## Why the new live trial remains inconclusive
 
-从本 PR head 或包含它的本地工作树接续，先核对实际代码版本与已有未提交工作。读取适用 AGENTS、README Project understanding、ACTIVE_PROJECT 和已链接第一性原理；已有有效上下文可复用。项目当前规范入口优先于历史任务书。
+The December 5 Codex attempt did not reach model execution. Three startup attempts produced **zero JSON events and empty answer files**. The default Codex home was read-only; supported `sqlite_home` and `log_dir` overrides retained the initialization failure. A legitimate independent writable runtime that preserved the installed configuration and rules progressed to `thread/start`, then the sandbox failed:
 
-使用已选 Python 3.11+ 环境；已有测试命令、导入路径和 Node 条件见计划 `11。本计划给出可执行现有命令，并明确哪些薄 runner 需要本轮新建，没有“一键全测已存在”的假设。Windows/PowerShell、实际 OpenClaw 和模型按本地真实可用情况记录。
+```text
+bwrap: Failed to create NETLINK_ROUTE socket: Operation not permitted
+```
 
-原私有实验的固定提交、来源、部署及路径见计划 `2。由本地已授权 Git/连接器取得材料；保持固定版本和原始字节。缺少某部分输入时推进独立可做的工作，同时如实记录受影响试验的缺口。
+No model answer, field mutation, or business-source edit occurred, and the independent reader was not started. Record this new trial as **INCONCLUSIVE_ENVIRONMENT**, not a model failure. It does not erase the earlier successful and unsuccessful live Codex evidence.
 
-并行写者使用不同复制场，同一场串行写入。现有 Core/Access ownership 是进程内边界。真实源数据、题目、答案和运行转录沿原私有实验位置保存。
+Continue on a local environment where the installed Codex sandbox and ordinary authentication work. Preserve applicable rules and permissions. The environment failure is not authorization to bypass them. The precise attempt record and runnable fixture setup are in the [Codex handoff record](../../../lab/nollm-lab/repository_memory/NOTEBOOK_CODEX_HANDOFF_20261202.md).
 
-## 优先解决的问题
+## Next local execution: one new writer and one independent reader
 
-1. 用当前合适测试确定基线。区分旧脚本合同不匹配、环境缺失与真实回归，保留原失败。
-2. 验证实际完整相遇、写后读回和相关旧入口。结构路径成立、终点可读、原 root 的预算内返回、Host 能发现分别判断。
-3. 给 CLI/provider 的能力差异建立真实 bridge/多层场测试，将成熟相遇逻辑收敛到适当 Access 公共服务，再让 adapter 消费。保持语义选择属于 Host/LLM。
-4. 沿原文→形成→导航→预算→来源窗口→回答链定位质量缺口。固定相同判断/来源比较 Source、Flat、Native，另测形成与维护全链路成本。
-5. 根据实际测量优化 Surface 元数据、已知 handle/仅 ID 路径、同页更新、桥、manifest 和进程初始化等热点；原生关系保持来自几何。
-6. 继续局部 p8 的生产候选研究，复用现成 Lab 资产，在相同默认物理 profile 和 96 点下比较误差、完整操作成本与场迁移。该方向与 Q40 上的其他改善可并行。
-7. 冻结候选后用新独立题和实际可用 Host 验证；受影响速记本理解以真实源码引用维护并回读。
+1. **Pin the real candidate and inspect existing work.** Read the applicable AGENTS entry and README Project understanding; reuse valid context. Record the runtime commit, fixture source commit, Python and Git versions, actual Codex version, and available requested/resolved model information. Preserve unrelated local changes. Use Python 3.11+ and the existing installer.
 
-顺序按依赖调整。每个改动应有具体行为目的和必要证据，不以新增组件、测试数量或更大预算本身作为优化成绩。
+2. **Prepare the reusable case.** Use [`notebook_handoff_case.json`](../../../lab/nollm-lab/repository_memory/notebook_handoff_case.json) and the setup instructions in the Codex record. It contains the new LarchCache project, two short procedures, ordinary onboarding/maintenance prompts, and separate evaluator criteria. Commit the source files before forming references. Keep expected answers and evaluator data outside the model-visible project. Use the existing installer and CLI; do not create a separate runner or script for this case.
 
-## 用户边界与本轮成果
+3. **Run one fresh writer with the supplied ordinary prompt.** Do not add a skill name, command sequence, entry ID, coordinate, answer, or cursor hint. Let the writer discover the project's maintained record through the normal project entry. Allow notebook changes only. Preserve the complete first-attempt command transcript and outputs. Check actual persistence, source-window support, source-file preservation, and whether the write followed observed native choices. A direct save and a native encounter write are distinct evidence.
 
-**全局知识库现有方案和普通入口继续保持不变。** 私有真实内容的候选写入、来源更新、几何和 Host 试验均使用独立复制环境。维护原实验与旧答卷，候选另存。
+4. **Proceed only after a usable native handoff and label its isolation.** Copy only the resulting field to the reader's separate checkout of the same committed sources and installed runtime; start a fresh conversation. The supplied commands retain normal Codex configuration and provide input separation, not enforced filesystem read isolation. Audit actual reads; exposure to the writer's transcript, answer, choices, cursor or evaluator data disqualifies an independent score. A strict blind trial additionally requires a separate authorized execution environment, its own normally configured Codex state and temporary directory, and a verified read boundary. If that boundary is unavailable, keep the result at the narrower fresh-session scope and mark strict isolation pending. Run the supplied ordinary maintenance prompt once. The reader must not modify the persistent field or business sources.
 
-将本轮候选源码和通用测试放回此 PR；执行报告给出真实版本、测试范围、原失败与修复结果、质量/成本对照、新题条件、私有证据引用、收益与代价及具体未完项。完整计划 `12 是回传内容说明。需要进一步集成或切换时，以实际测试结果说明其可用范围；这次计划发布本身不改变现有默认入口。
+5. **Inspect behavior and answer separately.** Determine discovery, encounter selection, cursor continuation, source retrieval, and any terminal recall from commands and outputs. Check the answer against the source actually opened. Record `NATIVE_ONLY`, `DIRECT_ONLY`, `MIXED`, or `NONE` for business-source exposure. A correct direct-source answer does not establish native discovery; a readable source window does not prove that it supports every claim. Use the case's minimum adequate evidence rather than requiring redundant reads.
 
+6. **Stop at the observed boundary.** A writer failure ends this attempt before a reader handoff; a reader failure ends expansion. Preserve the original result. Authentication, tool, or sandbox failures are inconclusive environment results. Do not retry until a model happens to pass. A later targeted diagnostic or implementation change is a separately labeled development regression, not a replacement for this independent result.
+
+For installation or worktree-entry changes, the existing focused regression is:
+
+```sh
+PYTHONPATH=packages/nollm-core/src:packages/nollm-access/src:packages/nollm-snapshot/src:packages/nollm-trace/src:lab/nollm-lab/repository_memory:lab/nollm-lab \
+  python3 -m unittest discover -s lab/nollm-lab/repository_memory -p test_companion_cli.py -v
+```
+
+The existing broader project runner is `python3 lab/nollm-lab/repository_memory/run_project_notebook_tests.py`. Run broader checks only for an affected behavior, unresolved risk, or required gate. Reuse valid historical evidence rather than rerunning it solely to increase counts.
+
+## Return the result to the existing PR
+
+Publish the candidate, necessary generic regression changes, and actual execution report to [PR #8](https://github.com/awdawmip/Nollm/pull/8). Record source/runtime pins, environment, complete prompts, observed commands, actual outcomes, source support, available token/call data, and the next concrete unfinished item. Keep secrets and private real-content transcripts out of public code; preserve those in their existing private evidence location.
+
+Use the result to decide the next change. If ordinary discovery fails, address discovery before expanding projects. If navigation succeeds but source support or the answer fails, fix that observed gap. Once the bounded handoff passes, continue own-project trials with new tasks and maintain each project's field through its native paths. Return to the broader plan only for the work package that the evidence now supports. No result in this handoff changes the existing global-knowledge entry or provisions every project automatically.

@@ -104,6 +104,75 @@ class CompanionCliTest(unittest.TestCase):
         legacy = self.command("project", "--field", self.field, "show", version_id)
         self.assertEqual(json.loads(legacy.stdout)["sources"], [source.splitlines()[0]])
 
+    def test_linked_worktree_keeps_project_source_and_independent_sessions(self):
+        def git(repo, *args):
+            return subprocess.run(["git", "-C", str(repo), "-c", "user.name=Test", "-c",
+                                   "user.email=test@example.invalid", "-c", "commit.gpgSign=false",
+                                   *map(str, args)], text=True, capture_output=True, check=True).stdout.strip()
+
+        (self.repo / "guide.txt").write_text("Main worktree rule.\n", encoding="utf-8")
+        git(self.repo, "add", "guide.txt")
+        git(self.repo, "commit", "-qm", "main rule")
+        main_head = git(self.repo, "rev-parse", "HEAD")
+        linked = self.root / "linked project"
+        git(self.repo, "worktree", "add", "-q", "-b", "linked", linked)
+        (linked / "guide.txt").write_text("Linked worktree rule.\n", encoding="utf-8")
+        git(linked, "commit", "-qam", "linked rule")
+        linked_head = git(linked, "rev-parse", "HEAD")
+        self.assertNotEqual(main_head, linked_head)
+        nested = linked / "src"
+        nested.mkdir()
+        self.assertEqual(self.notebook("init")["field"], str(self.field))
+        receipt = self.notebook("init", cwd=nested)
+        linked_field = linked / "sujiben/field"
+        self.assertEqual((receipt["project"], receipt["field"]), (str(linked), str(linked_field)))
+
+        env = dict(os.environ, TMPDIR=str(self.root))
+        first = self.notebook("encounter", cwd=nested, env=env)
+        second = self.notebook("--project", linked, "encounter", cwd=self.root, env=env)
+        a, b = Path(first["cursor_file"]), Path(second["cursor_file"])
+        self.assertNotEqual(a, b)
+        for cursor in (a, b):
+            self.assertEqual(json.loads(cursor.read_text())["field"], str(linked_field))
+        before_b = b.read_bytes()
+        local = self.notebook("--project", linked, "encounter", first["candidates"][0]["id"],
+                              "--cursor-file", a, cwd=self.root)
+        prepared = subprocess.run(local["prepare_write_argv"], cwd=self.root,
+                                  text=True, capture_output=True, check=True)
+        local = json.loads(prepared.stdout)
+        self.assertEqual(local["cursor_file"], str(a))
+        self.assertTrue(local["write_prepared"])
+        target = next(cell for cell in local["cells"] if cell["at_focus"])
+        self.notebook("--project", linked, "encounter", "--cursor-file", a,
+                      "--new", target["id"], "--id", "linked.v1", "--cite", "guide.txt#L1",
+                      cwd=self.root, body="This project follows the linked worktree rule.")
+        self.assertFalse(a.exists())
+        self.assertEqual(b.read_bytes(), before_b)
+        statement = self.notebook("--project", linked, "show", "linked.v1", cwd=self.root)
+        self.assertEqual(statement["sources"], [f"{linked_head}:guide.txt#L1"])
+        (linked / "guide.txt").write_text("Uncommitted edit.\n", encoding="utf-8")
+        source = self.command("notebook", "--project", linked, "source", "--id", "linked.v1",
+                              cwd=self.root).stdout
+        self.assertEqual(source, f"{linked_head}:guide.txt#L1\n1\tLinked worktree rule.\n")
+
+        wrong = self.command("notebook", "--project", self.repo, "encounter", "--cursor-file", b,
+                             cwd=self.root, check=False)
+        self.assertEqual(wrong.returncode, 2)
+        self.assertIn("cursor belongs to another field", wrong.stderr)
+        self.assertEqual(b.read_bytes(), before_b)
+        # The old empty-cell choice is unavailable after another session fills it.
+        stale = self.command("notebook", "--project", linked, "encounter", second["candidates"][0]["id"],
+                             "--cursor-file", b, cwd=self.root, check=False)
+        self.assertEqual(stale.returncode, 2)
+        self.assertEqual(b.read_bytes(), before_b)
+        refreshed = self.notebook("--project", linked, "encounter", "--cursor-file", b, cwd=self.root)
+        local = self.notebook("--project", linked, "encounter", refreshed["candidates"][0]["id"],
+                              "--cursor-file", b, cwd=self.root)
+        self.assertIn("linked.v1", {item["id"] for item in local["items"]})
+        main = self.notebook("encounter", env=env)
+        self.assertEqual(main["kind"], "physical")
+        self.assertTrue(all(candidate["native_atoms"] == 0 for candidate in main["candidates"]))
+
     def test_session_receipts_are_independent_and_failed_starts_leave_no_cursor(self):
         self.notebook("init")
         sessions = self.root / "sessions"

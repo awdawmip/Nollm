@@ -36,7 +36,7 @@
 
 ## 验证与已知范围
 
-从仓库根执行 `python3 lab/nollm-lab/repository_memory/run_project_notebook_tests.py` 可重放本阶段的 33 项工程测试。安装包以运行时提交 `22770da9d2c78cf195433b9c61a699ac3224f9c6` 构建；在另一目录解包，用全新 Git 项目验证了初始化、选入口、误用诊断、准备写格、首写、新进程回读及固定原文。
+The `22770da9d2c78cf195433b9c61a699ac3224f9c6` checkpoint recorded 33 engineering tests and the installation-package trial below. Run `python3 lab/nollm-lab/repository_memory/run_project_notebook_tests.py` from the repository root for the current selected suite; report its actual count and tested revision. Historical totals are not a new execution on a later commit. The package at that checkpoint was unpacked in another directory and verified with a fresh Git project: initialization, entry selection, misuse diagnostics, write preparation, first write, reopening in another process, and pinned-source retrieval.
 
 在上述运行时提交上，Core、Access 和 repository_memory 合跑 **480 项通过、144 个子测试通过**，9 条警告来自已有弃用 API。完整命令如下，pytest 与项目依赖由测试环境提供。已存 Surface 的 47 项专用回归与大套测试有重合，单独列示。
 
@@ -49,3 +49,28 @@ python3 lab/nollm-lab/repository_memory/run_stored_surface_tests.py
 PR #8 基线上，Core/Access 的 337 项中有五项失败。四项仍在观察旧的解码或逐条提交方法，一项把基准测试导入计作生产导入。本版在实际绑定文件和批量持久化边界观测及注入故障，继续验证旧原文、物理占用、当前绑定及重开状态。
 
 全仓资产检查在 PR #8 基线和最终交付树列出相同的 28 项旧结果目录和历史链接问题，已提交的模块所有权清单也落后于文件树。按当前受控路径在内存重新生成归属后，边界检查报告 0 个生产依赖违规、0 个生产环、10 个迁移依赖问题。
+
+## 2026-12-05 continuation: worktrees and ordinary project prompts
+
+This continuation starts from PR #8 runtime `1cc5c184262d1453520d0e87b6e997ba2604ed4d`. The earlier Codex and API reader trials above remain valid within their recorded scopes. The next acceptance asks whether a fresh session discovers and actually uses the installed notebook workflow from an ordinary project task.
+
+### Installed CLI: linked worktree isolation passed
+
+The new `CompanionCliTest.test_linked_worktree_keeps_project_source_and_independent_sessions` uses a main worktree and a linked worktree with different committed source text. It verifies separate project fields; discovery from the linked subdirectory; the returned `prepare_write_argv` executed from outside both worktrees; default citations pinned to the linked HEAD; stable original-source retrieval after an uncommitted edit; independent cursor lifetime; and rejection of a cursor used with the other field. The main project's field stays empty. The focused installed-CLI module passed **6/6 tests in 9.456 seconds**. Production geometry and notebook code were unchanged.
+
+An initial scratch prediction that an empty-field candidate would remain selectable after another session occupied it was disproved. Existing behavior rechecks the current physical candidate. Reopening without a choice returns the current candidate; selecting it reaches the newly stored judgment. The regression preserves this recovery and does not require stale candidate IDs to remain valid. This is sequential writing with independent reader cursors, not evidence of safe concurrent content writes.
+
+```sh
+cd lab/nollm-lab/repository_memory
+python3 -m unittest -v test_companion_cli
+```
+
+### Fresh Codex task: environment inconclusive
+
+The reusable [LarchCache case](../../lab/nollm-lab/repository_memory/notebook_handoff_case.json) supplies a small synthetic engineering project, ordinary writer/reader prompts, and a separate evidence rubric. The reader question combines a superseded rule with an unknown worker report; a correct answer must preserve the conditions, rather than simply repeat an audit code. Neither prompt names Nollm, a skill, a CLI command, a cursor, or coordinates. The project's normal notebook entry and installed skill remain available.
+
+`codex-cli 0.172.0-alpha.2` was invoked with its normal configuration and `exec --ephemeral --json --color never --sandbox workspace-write`. It failed before starting a model session. The default state root was read-only; redirecting only SQLite and logs did not resolve initialization. A separate writable runtime root retaining the original configuration and instruction/rule references progressed to `thread/start`, then the sandbox helper failed with `bwrap: loopback: Failed to create NETLINK_ROUTE socket: Operation not permitted`. No sandbox or network restriction was disabled. All three startup attempts returned exit 1, zero JSON-event bytes and empty answers; no field was created and the reader was not launched.
+
+The result is **INCONCLUSIVE_ENVIRONMENT**, with **no observed model token usage**. It is neither a new model failure nor a new native handoff pass. The fixed source checkout was `9d8e1e9e99aa727bbe9c289a67878f8191071016` in a local synthetic Git repository. Recreating the fixture produces its own actual commit; that commit must be recorded. Source files stayed unchanged.
+
+Use the [fresh-case setup and scoring instructions](../../lab/nollm-lab/repository_memory/NOTEBOOK_CODEX_HANDOFF_20261202.md#fresh-ordinary-prompt-case) in an authorized local Codex environment. Run one writer, assess its saved judgments and citations, then copy only its resulting field to a fresh reader's separate checkout of the same committed project and runtime. The supplied commands separate inputs and conversations; they do not enforce filesystem read isolation or create separate Codex state. Audit actual reads and disqualify scores exposed to writer-only or evaluator material. A strict blind trial requires an independently verified environment boundary and remains pending here. Preserve direct-source success, native encounter success and complete citation support as separate outcomes. This bounded executor check precedes a broader trial matrix. The existing global-knowledge entry, Core Q40/96 contract and later production-p8 work retain their current scopes.
