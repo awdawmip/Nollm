@@ -53,3 +53,34 @@
 python3 lab/nollm-lab/repository_memory/check_layered_surface.py \
   --field sujiben/field --full-traversal --output "$(mktemp)"
 ```
+
+## 2026-12-05: worktree evidence added through the existing encounter
+
+The continuation opened the actual stored Surface and selected the project
+notebook preview at L−2(2,1). Descending through the displayed L−1(3,0) cell
+encountered `nollm.notebook-boundaries.v3`. Its project-field and pinned-source
+judgment remained valid; the newly executed linked-worktree test supplied
+additional evidence rather than a replacement current judgment.
+
+The report and regression were published and read back at
+`053c955af85a6947714c1b30a59201bb916d47c3`. Both exact source windows were then
+opened through the CLI's portable-source interface. In the same observed
+locality, `--reuse nollm.notebook-boundaries.v3` stored the supporting expression
+`nollm.notebook-boundaries.worktree-support.v1` and returned `effect: reuse`.
+Its two pinned sources are the
+[linked-worktree regression](https://github.com/awdawmip/Nollm/blob/053c955af85a6947714c1b30a59201bb916d47c3/lab/nollm-lab/repository_memory/test_companion_cli.py#L107-L175)
+and the [continuation results](https://github.com/awdawmip/Nollm/blob/053c955af85a6947714c1b30a59201bb916d47c3/docs/project/NOLLM_PROJECT_COMPANION_V1.md#L53-L76).
+
+`show` opened the support as `current: false`, and `source --id` successfully
+opened both fixed references. A new cursor selected the same physical root,
+descended to the same middle cell and explicitly recalled the still-current
+`nollm.notebook-boundaries.v3`. The support does not replace that judgment or
+introduce a new physical placement.
+
+All **95** predecessor Statement files were byte-for-byte preserved; the field
+now holds **96** immutable versions. Only one existing binding page and one new
+Statement file changed. Every Core file remained byte-for-byte unchanged. This
+continuation verified the affected entrance and both new source windows; it
+did not rerun the earlier 99-path traversal or relabel that historical result.
+The new support explicitly separates sequential CLI/worktree evidence from
+unverified concurrent writes and from the environment-blocked Codex task.
