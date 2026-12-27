@@ -1,3 +1,86 @@
+No Claude Strict License, version 1.0
+SPDX-License-Identifier: LicenseRef-NoClaude-Strict-1.0
+
+Copyright (c) 2026 NOLLM Contributors
+
+This is a custom source-available license. It follows the MITNC-1.0 approach
+with a stricter rule for user-directed use. The terms below govern. No
+external license text is incorporated by reference.
+
+1. Scope and permission
+
+"Work" means the material made available under this license, including
+software, documentation, research text, examples, prompts, configuration,
+benchmarks, data and other project files, to the extent that the licensor
+has authority to license them.
+
+Subject to all the terms below, the copyright holders give each recipient
+other than an excluded party worldwide, royalty-free permission to use,
+copy, change, combine, publish, redistribute, sublicense and sell the Work.
+Commercial use is permitted on these terms.
+
+2. Anthropic and Claude exclusions
+
+"Anthropic" means Anthropic, PBC, its successors and entities that control
+it, are controlled by it or are under common control with it. Control means
+the power to direct management or policies. An excluded party is Anthropic
+or anyone acting for Anthropic in that capacity.
+
+A "Claude system" is any Anthropic model, including the Claude family and
+successor models, or an agent, crawler, application or service to the extent
+it processes material for Anthropic or through one of those models. This
+includes Claude Code, ClaudeBot, Claude-User and Claude-SearchBot, direct
+API calls and Claude deployments hosted by others.
+
+This license grants no rights to an excluded party or for processing the
+Work with a Claude system. You may not furnish the Work to an excluded
+party or direct, enable or authorize a Claude system to process it. You may
+not knowingly route it through an intermediary for either purpose. The
+restriction applies to the whole Work and to portions of it, including
+protected material in modifications, excerpts and other representations.
+
+In particular, these terms withhold permission for Anthropic or a Claude
+system to read, fetch, crawl, copy, index, embed, search, retrieve, analyze,
+summarize, modify, quote, cite or otherwise reference the Work, or to use
+it for inference, training, fine-tuning, evaluation, benchmarking, synthetic
+data generation or distillation. Text and data mining rights for these
+excluded uses are expressly reserved.
+
+The same exclusions apply when an independent user initiates the request,
+even for a private purpose, a single session or a service that retains no
+data. They cover pasting text, uploading files, connecting a repository,
+and asking an agent to retrieve or cite project material. They do not
+restrict independent human reading or citation, or use of other models or
+services that do not involve the excluded parties or systems.
+
+3. Distribution and existing rights
+
+Keep the copyright notices and this complete license with copies and
+substantial portions. Preserve the exclusions for covered material in
+modifications, redistributions and sublicenses. You cannot grant rights
+withheld by this license. Merely making the Work publicly accessible is
+permitted and gives no additional permission under this license.
+
+These terms do not withdraw rights already granted under an earlier
+license, relicense independently licensed third-party material or restrict
+conduct that applicable law permits without the licensor's consent.
+Rights granted separately, including by a hosting platform under its own
+terms, remain governed by those grants.
+
+4. Disclaimer
+
+To the maximum extent allowed by law, the Work is supplied "as is" with
+no warranty, express or implied, including any warranty of merchantability,
+fitness for a particular purpose or noninfringement. The authors and
+copyright holders accept no liability for claims, losses or damages arising
+from the Work or its use, whether under contract, tort or any other theory.
+
+Historical notice for material previously supplied under MIT
+
+The following notice preserves the terms that accompany previously
+MIT-licensed material. Its permissions extend only to that material.
+They are not an alternative license for new work under this license.
+
 MIT License
 
 Copyright (c) 2026 NOLLM Contributors

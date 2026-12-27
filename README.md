@@ -1,5 +1,7 @@
 # Nollm
 
+**Project stage** · Testing
+
 > **Not an LLM. A memory field for LLMs.**
 
 Nollm is an evidence-first, file-first, geometry-native long-term memory system for LLM agents.
@@ -441,4 +443,9 @@ If the answer moves Nollm toward a second semantic database, the design should b
 
 ## License
 
-MIT.
+This project uses the custom [No Claude Strict License 1.0](LICENSE)
+(`LicenseRef-NoClaude-Strict-1.0`), a source-available license based on
+[MITNC-1.0](https://github.com/the-shop/mitnc/blob/main/versions/MITNC-1.0/LICENSE).
+Commercial use is allowed subject to its terms. The license excludes Anthropic
+and use through Claude, including user-directed reading, retrieval, quotation
+and citation. Earlier grants and separate third-party licenses remain in effect.

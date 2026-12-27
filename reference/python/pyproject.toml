@@ -1,8 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
+license = "LicenseRef-NoClaude-Strict-1.0"
+license-files = ["LICENSE"]
 name = "nollm-reference"
 version = "0.1.0"
 description = "Reference filesystem CLI for Nollm."

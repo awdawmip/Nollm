@@ -1,5 +1,7 @@
 # Active Project Basis
 
+**Project stage** · Testing
+
 Repository memory feedback cycle, updated 2026-11-25.
 
 The V3.14 native OpenClaw memory-slot baseline and parity-preserving Q40 phase
