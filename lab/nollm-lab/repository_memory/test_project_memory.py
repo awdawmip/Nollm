@@ -10,6 +10,37 @@ from install_skill import install
 
 
 class ProjectMemoryTest(unittest.TestCase):
+    def test_git_windows_are_readable_before_creating_a_field(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cli = install(root / "runtime") / "scripts/memory.py"
+            repo = root / "repo"
+            repo.mkdir()
+            git = ["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.org"]
+            subprocess.run([*git, "init", "-q"], check=True)
+            source = repo / "sub dir" / "条件#L2.md"
+            source.parent.mkdir()
+            source.write_text("one\n第二行\n", encoding="utf-8")
+            subprocess.run([*git, "add", "--", "sub dir"], check=True)
+            subprocess.run([*git, "commit", "-qm", "fixture"], check=True)
+            path = source.relative_to(repo).as_posix()
+            valid = f"{path}#L2"
+            base = [sys.executable, "-I", str(cli), "project", "--field"]
+            opened = subprocess.run([*base, str(root / "read"), "source", "--repo", str(repo), "--at", valid],
+                                    capture_output=True, encoding="utf-8", check=True)
+            self.assertTrue(opened.stdout.endswith(f":{valid}\n2\t第二行\n"))
+            bad_refs = ["missing.md#L1", "sub dir#L1", "#L1", path]
+            bad_refs.extend(f"{path}#L{window}" for window in ("0", "2-L1", "1-L3", "1-L", "+1"))
+            for i, bad in enumerate(bad_refs):
+                with self.subTest(citation=bad):
+                    field = root / f"field-{i}"
+                    refused = subprocess.run(
+                        [*base, str(field), "save", "invalid", "--at", "0", "0",
+                         "--repo", str(repo), "--cite", valid, "--cite", bad],
+                        input="Unreadable evidence.", text=True, capture_output=True)
+                    self.assertNotEqual(refused.returncode, 0)
+                    self.assertFalse(field.exists())
+
     def test_installed_project_sources_revision_links_and_runtime_replacement(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -18,7 +18,7 @@ from nollm_core import (
 
 from coverage_cli import address, coords, require_field, surface
 from repo_notes import _commit, _git
-from source_snapshot import SourceSnapshot
+from source_snapshot import SourceSnapshot, split_reference
 
 
 SCOPE = PhysicalFieldScope("default_dream_v1", "default", (0,), 0)
@@ -47,7 +47,12 @@ def fixed_sources(repo, rev, citations, *, snapshot=None):
     if repo is None:
         raise ValueError("source citations need --repo or --snapshot")
     commit = _commit(repo, rev)
-    return [f"{commit}:{citation}" for citation in citations]
+    references = [f"{commit}:{citation}" for citation in citations]
+    # Resolve the selected windows before persisting an expression: a pinned
+    # commit alone does not make a missing file or an out-of-range line readable.
+    for reference in references:
+        excerpt(repo, reference)
+    return references
 
 
 def save_statement(field, note_id, body, sources, at, revise, reuse=None, *,
@@ -158,11 +163,10 @@ def excerpt(repo, reference, *, snapshot=None):
         if repo is not None:
             raise ValueError("choose one source provider: Git repo or snapshot")
         return SourceSnapshot(snapshot).excerpt(reference)
-    blob, fragment = reference.rsplit("#L", 1)
-    start, _, end = fragment.partition("-L")
-    first, last = int(start), int(end or start)
-    lines = _git(repo, "show", blob).decode("utf-8").splitlines()
-    if not 1 <= first <= last <= len(lines):
+    commit, path, first, last = split_reference(reference, portable=False)
+    # `git show` can render a directory listing as invented evidence lines.
+    lines = _git(repo, "cat-file", "blob", f"{commit}:{path}").decode("utf-8").splitlines()
+    if last > len(lines):
         raise ValueError(f"line window outside source: {reference} ({len(lines)} lines)")
     return "\n".join([reference, *(f"{n}\t{lines[n-1]}" for n in range(first, last + 1))])
 

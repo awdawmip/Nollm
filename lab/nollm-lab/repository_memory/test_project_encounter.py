@@ -189,6 +189,20 @@ class ProjectEncounterTest(unittest.TestCase):
         expanded = meet("--steps", 2, "--beam", 32, "--via", "lateral", "--limit", 10)
         self.assertEqual(expanded["entry"], locality["entry"])
         self.assertEqual(expanded["budget"]["beam"], 32)
+        cursor_before = cursor_file.read_bytes()
+
+        def field_bytes():
+            return {p: p.read_bytes() for p in self.field.rglob("*") if p.is_file()}
+
+        before = field_bytes()
+        for action in ("--reuse", "--revise"):
+            with self.subTest(action=action):
+                with self.assertRaises(subprocess.CalledProcessError) as invalid:
+                    meet(action, "result.v1", "--id", "bad", *cite, "--cite", "source.py#L3",
+                         body="The second source window does not exist.")
+                self.assertIn("line window outside source", invalid.exception.stderr)
+                self.assertEqual(field_bytes(), before)
+                self.assertEqual(cursor_file.read_bytes(), cursor_before)
         reused = meet("--reuse", "result.v1", "--id", "result.support", *cite, body="Independent expression.")
         self.assertEqual(reused["effect"], "reuse")
         self.assertFalse(cursor_file.exists())

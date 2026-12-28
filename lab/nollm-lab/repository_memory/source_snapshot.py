@@ -13,30 +13,35 @@ import re
 
 SCHEMA = "nollm_source_snapshot_v1"
 _SHA = re.compile(r"[0-9a-f]{40}\Z")
+_GIT_OBJECT_ID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
+_LINE_WINDOW = re.compile(r"([0-9]+)(?:-L([0-9]+))?\Z")
 
 
-def _source_path(path):
+def _source_path(path, *, portable=True):
     if not isinstance(path, str):
         raise ValueError("source path must be a repository-relative string")
     relative = PurePosixPath(path)
     if (not path or not relative.parts or relative.is_absolute()
-            or ".." in relative.parts or str(relative) != path or "\\" in path):
+            or ".." in relative.parts or str(relative) != path or (portable and "\\" in path)):
         raise ValueError(f"source path must be repository-relative: {path}")
     return relative
 
 
-def split_reference(reference):
+def split_reference(reference, *, portable=True):
     """Parse the existing COMMIT:path#Lfirst-Llast source representation."""
     try:
         blob, window = reference.rsplit("#L", 1)
         commit, path = blob.split(":", 1)
-        first, separator, last = window.partition("-L")
-        first, last = int(first), int(last if separator else first)
     except (AttributeError, ValueError) as error:
         raise ValueError(f"invalid fixed source reference: {reference}") from error
-    if not _SHA.fullmatch(commit) or not 1 <= first <= last:
+    match = _LINE_WINDOW.fullmatch(window)
+    if not match or not _GIT_OBJECT_ID.fullmatch(commit):
         raise ValueError(f"invalid fixed source reference: {reference}")
-    _source_path(path)
+    first = int(match[1])
+    last = int(match[2]) if match[2] is not None else first
+    if not 1 <= first <= last:
+        raise ValueError(f"invalid fixed source reference: {reference}")
+    _source_path(path, portable=portable)
     return commit, path, first, last
 
 
