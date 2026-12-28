@@ -93,6 +93,88 @@ class InstalledSkillTest(unittest.TestCase):
                 self.assertIn(replacement, result.stderr)
                 self.assertIn("project --field FIELD encounter", result.stderr)
 
+    def test_excluded_host_is_rejected_before_installation_or_discovery(self):
+        lab = Path(__file__).resolve().parent
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "user"
+            repo = root / "project"
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
+            for args in ([], ["--scope", "repo", "--repo", str(repo)]):
+                with self.subTest(args=args):
+                    result = subprocess.run([sys.executable, "-I", lab / "install_skill.py",
+                                             "--host", "claude", *args], env=env, capture_output=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertFalse((home / ".claude").exists() or (repo / ".claude").exists())
+            # All arguments must be accepted before resolving or starting any host CLI.
+            result = subprocess.run([sys.executable, "-I", lab / "comparison/check_skill_discovery.py",
+                                     "codex", "claude"], env=dict(env, PATH=str(root / "empty")),
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("invalid choice: 'claude'", result.stderr)
+
+    def test_custom_destinations_match_only_the_excluded_skill_directory(self):
+        installer = Path(__file__).resolve().with_name("install_skill.py")
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path in (".claude/skills", ".Claude/Skills/example", ".claude/other/../skills/example"):
+                with self.subTest(path=path):
+                    result = subprocess.run([sys.executable, "-I", installer, "--dest", path],
+                                            cwd=root, text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("No Claude Strict", result.stderr)
+                    self.assertFalse(any(root.iterdir()))
+            neutral = root / "claude-notes/.claude/skills-archive"
+            subprocess.run([sys.executable, "-I", installer, "--dest", neutral], check=True, capture_output=True)
+            self.assertTrue((neutral / "LICENSE").is_file())
+
+    def test_custom_claude_config_and_direct_runtime_entry(self):
+        lab = Path(__file__).resolve().parent
+        installer = lab / "install_skill.py"
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            custom = base / "custom-config"
+            env = dict(os.environ, CLAUDE_CONFIG_DIR=str(custom))
+            target = custom / "skills" / "example"
+            rejected = subprocess.run([sys.executable, "-I", installer, "--dest", target],
+                                      env=env, text=True, capture_output=True)
+            self.assertEqual(rejected.returncode, 2)
+            self.assertFalse(custom.exists())
+            portable = base / "portable"
+            subprocess.run([sys.executable, "-I", installer, "--dest", portable],
+                           env=env, check=True, capture_output=True)
+            for location in (lab / "skills/nollm-repository-memory", portable):
+                for flag in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID"):
+                    field = base / "unopened-field"
+                    result = subprocess.run(
+                        [sys.executable, "-I", location / "scripts/memory.py", "project",
+                         "--field", field, "encounter", "--cursor-file", base / "cursor"],
+                        env={**env, flag: "1"}, text=True, capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("No Claude Strict", result.stderr)
+                    self.assertFalse(field.exists())
+                    self.assertFalse((base / "cursor").exists())
+
+    def test_linked_skill_destinations_check_both_requested_and_actual_locations(self):
+        installer = Path(__file__).resolve().with_name("install_skill.py")
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for requested, actual in (("alias", "A/.claude/skills"), ("B/.claude/skills", "neutral")):
+                link = root / requested
+                target = root / actual
+                target.mkdir(parents=True)
+                link.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    link.symlink_to(target, target_is_directory=True)
+                except OSError as error:
+                    self.skipTest(f"Directory links unavailable: {error}")
+                result = subprocess.run([sys.executable, "-I", installer, "--dest", link / "example"],
+                                        text=True, capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("No Claude Strict", result.stderr)
+                self.assertFalse(any(target.iterdir()))
+
     def test_host_scopes_and_existing_skill(self):
         installer = Path(__file__).with_name("install_skill.py").resolve()
         with TemporaryDirectory() as tmp:
@@ -102,7 +184,6 @@ class InstalledSkillTest(unittest.TestCase):
             nested.mkdir(parents=True)
             subprocess.run(["git", "init", "-q", str(project)], check=True)
             for host, user_dir, repo_dir in (("codex", ".agents", ".agents"),
-                                              ("claude", ".claude", ".claude"),
                                               ("copilot", ".copilot", ".github")):
                 for args, parent in (([], home / user_dir),
                                      (["--scope", "repo", "--repo", str(nested)], project / repo_dir)):
@@ -139,8 +220,8 @@ class InstalledSkillTest(unittest.TestCase):
             codex_root = home / ".agents" / "skills"
             codex_root.mkdir(parents=True)
             skill = installed.rename(codex_root / installed.name)
-            claude = Path(subprocess.check_output(
-                [sys.executable, "-I", str(installer), "--host", "claude"], cwd=root,
+            copilot = Path(subprocess.check_output(
+                [sys.executable, "-I", str(installer), "--host", "copilot"], cwd=root,
                 env=dict(os.environ, HOME=str(home), USERPROFILE=str(home)), text=True).strip())
             self.assertIn("name: nollm-repository-memory", (skill / "SKILL.md").read_text())
             self.assertTrue((skill / "LICENSE").is_file())
@@ -181,7 +262,7 @@ class InstalledSkillTest(unittest.TestCase):
             ephemeral = memory("baseline", "recall", *recall, "--no-cache", "--format", "view")
             cache = Path(git("rev-parse", "--absolute-git-dir")) / "nollm-repository-memory" / "fields-v1"
             self.assertFalse(cache.exists())
-            hit = json.loads(memory("baseline", "recall", *recall, host_skill=claude))
+            hit = json.loads(memory("baseline", "recall", *recall, host_skill=copilot))
             self.assertTrue(cache.is_dir())
             self.assertEqual(hit["mode"], "lexical_source_layout_baseline")
             self.assertIn(text, ephemeral.decode())
@@ -192,8 +273,8 @@ class InstalledSkillTest(unittest.TestCase):
             self.assertEqual(memory("aux", "source", *source), original)
             support.write_text('SUFFIX = "?"\n')
             commit()
-            self.assertEqual(json.loads(memory("baseline", "recall", *recall, host_skill=claude))["matches"], [])
-            stale = json.loads(memory("aux", "review", host_skill=claude))["notes"][0]
+            self.assertEqual(json.loads(memory("baseline", "recall", *recall, host_skill=copilot))["matches"], [])
+            stale = json.loads(memory("aux", "review", host_skill=copilot))["notes"][0]
             self.assertEqual((stale["status"], stale["changes"][0]["path"]), ("stale", "formatter.py"))
             self.assertEqual(memory("aux", "source", *source, "--rev", first), original)
 

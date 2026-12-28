@@ -378,8 +378,9 @@ The canonical project pointer is [`docs/project/ACTIVE_PROJECT.md`](docs/project
 
 ### Repository memory skill
 
-Codex, Claude Code, Copilot CLI and OpenCode can load the portable
-[repository memory skill](lab/nollm-lab/repository_memory/HOSTS.md). Start with a
+Codex, Copilot CLI and OpenCode can load the portable
+[repository memory skill](lab/nollm-lab/repository_memory/HOSTS.md). Use a model
+permitted by the [license](LICENSE), including when the host offers several models. Start with a
 native `project --field FIELD encounter --cursor-file SESSION`: observe Surface,
 choose one physical entry, and inspect local judgments and available cells before
 recalling, supporting, revising or placing a statement. Each saved judgment cites

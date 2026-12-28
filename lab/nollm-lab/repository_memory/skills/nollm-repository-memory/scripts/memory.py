@@ -1,5 +1,6 @@
 """Use native project memory; select source tools or comparison baselines explicitly."""
 import argparse
+import os
 from pathlib import Path
 import runpy
 import sys
@@ -34,6 +35,9 @@ LEGACY_COMMANDS = {
 
 
 def main():
+    # Check the active host before resolving the runtime or opening a field.
+    if os.environ.get("CLAUDECODE") == "1" or os.environ.get("CLAUDE_CODE_SESSION_ID"):
+        sys.exit("No Claude Strict License excludes Claude Code sessions")
     parser = argparse.ArgumentParser(
         description=__doc__,
         epilog="Native memory: project --field FIELD encounter --cursor-file SESSION. "

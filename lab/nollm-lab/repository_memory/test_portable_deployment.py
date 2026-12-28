@@ -75,6 +75,18 @@ class SnapshotSourceTests(unittest.TestCase):
 
 
 class PortableDeploymentTests(unittest.TestCase):
+    def test_deployment_checks_final_destination_before_staging(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = snapshot(root / "snapshot")
+            field = root / "field"
+            save(field, None, "HEAD", "note.v1", "A judgment.", ["notes/policy.md#L1"], (0, 0), None,
+                 snapshot=source)
+            with self.assertRaisesRegex(ValueError, "No Claude Strict"):
+                build(root / ".claude/skills/deployment", field=field, snapshot=source,
+                      runtime_commit=RUNTIME_COMMIT)
+            self.assertFalse((root / ".claude").exists())
+
     def test_relocated_deployment_reads_revises_and_runs_p8_without_originals(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

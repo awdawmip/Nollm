@@ -21,7 +21,7 @@ python3 lab/nollm-lab/repository_memory/install_skill.py --host codex
 
 安装器将运行时代码、使用说明和辅助参考放入新目录，工作场由调用方显式选择。
 速记本和 EM 研究场均独立于安装目录。也可用
-`--host claude|copilot|opencode`，或 `--dest /path/to/new/nollm-repository-memory`
+`--host copilot|opencode`，或 `--dest /path/to/new/nollm-repository-memory`
 指定新目录；安装品可独立移动。更多宿主位置见 [HOSTS.md](HOSTS.md)。
 
 从实际安装位置运行，明确选择持续使用的项目场和源码仓库：

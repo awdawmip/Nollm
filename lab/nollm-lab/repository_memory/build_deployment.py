@@ -13,7 +13,7 @@ import re
 from shutil import copytree
 from tempfile import TemporaryDirectory
 
-from install_skill import install
+from install_skill import install, new_destination
 from source_snapshot import SourceSnapshot
 
 
@@ -51,11 +51,8 @@ if __name__ == "__main__":
 
 def build(destination, *, field, snapshot, runtime_commit):
     """Copy a settled field and available evidence; report partial source copies."""
-    destination = Path(destination).expanduser().absolute()
+    destination = new_destination(destination).resolve()
     field, snapshot = Path(field).resolve(), Path(snapshot).resolve()
-    if destination.exists() or destination.is_symlink():
-        raise ValueError(f"destination already exists: {destination}; choose a new directory")
-    destination = destination.resolve()
     if not re.fullmatch(r"[0-9a-f]{40}", runtime_commit):
         raise ValueError("runtime_commit must be a full Git commit SHA")
     if not (field / "core/current_state.json").is_file():

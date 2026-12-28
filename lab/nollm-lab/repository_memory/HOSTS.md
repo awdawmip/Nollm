@@ -4,23 +4,24 @@
 
 ## 选择宿主和范围
 
+[项目许可证](../../../LICENSE)排除 Anthropic 和 Claude 系统，包括通过其他宿主调用的 Claude 模型。安装器和宿主发现检查仅提供下表中的宿主。安装器和便携部署器拒绝默认及 `CLAUDE_CONFIG_DIR` 指定的 Claude 技能目录。`memory.py` 在打开记忆场前检查 [Claude Code 的进程标识](https://code.claude.com/docs/en/env-vars) `CLAUDECODE` 和 `CLAUDE_CODE_SESSION_ID`。使用多模型宿主时仍须核对实际接收内容的模型。
+
 表中的目录是安装根目录，其中包含 `nollm-repository-memory/SKILL.md`。`user` 用于个人跨仓库使用；`repo` 用于单个 Git 工作树。表格列出默认配置。
 
 | 宿主 / 安装参数 | 个人目录 | 仓库内目录 | 在助手中使用 |
 | --- | --- | --- | --- |
 | Codex / `codex` | `~/.agents/skills` | `.agents/skills` | 输入 `$nollm-repository-memory`，接上任务 |
-| Claude Code / `claude` | `~/.claude/skills` | `.claude/skills` | 输入 `/nollm-repository-memory`，接上任务 |
 | GitHub Copilot CLI / `copilot` | `~/.copilot/skills` | `.github/skills` | 用 `/skills info nollm-repository-memory` 查看位置，或用 `/nollm-repository-memory` 指定技能 |
 | OpenCode / `opencode` | `~/.agents/skills` | `.agents/skills` | 提示“使用 nollm-repository-memory”，宿主通过 skill 工具加载；`opencode debug skill` 可检查发现结果 |
 
-Codex、OpenCode 和 Copilot CLI 都支持表中的 `.agents/skills`。同一台机器或同一个仓库可以安装一次，三个宿主共享一份。Claude Code 可用其自身的目录。需要团队成员或云端仓库会话发现项目安装时，应按项目惯例把技能目录纳入版本控制，并确保会话能读取它。个人目录仅在相应宿主环境内生效。
+Codex、OpenCode 和 Copilot CLI 都支持表中的 `.agents/skills`。同一台机器或同一个仓库可以安装一次，三个宿主共享一份。需要团队成员或云端仓库会话发现项目安装时，应按项目惯例把技能目录纳入版本控制，并确保会话能读取它。个人目录仅在相应宿主环境内生效。
 
 以下两条是不同的安装示例。个人安装默认使用 `user`。项目安装可传工作树根或其子目录，省略 `--repo` 会使用当前工作树。
 
 ```sh
 I=lab/nollm-lab/repository_memory/install_skill.py
 python3 "$I" --host codex
-python3 "$I" --host claude --scope repo --repo /path/to/project
+python3 "$I" --host copilot --scope repo --repo /path/to/project
 ```
 
 其他宿主同样可使用标准技能包。可指定一个新的完整目录，例如 `python3 "$I" --dest /path/to/skills/nollm-repository-memory`。自定义宿主配置时，使用其实际的发现目录。目标目录已存在时安装器会退出，保留现有内容。使用打好的 ZIP 时，将其中的 `nollm-repository-memory` 文件夹直接放在表中一个根目录下。
@@ -45,9 +46,9 @@ python3 "$skill/scripts/memory.py" --help
 python3 "$skill/scripts/memory.py" project --field /path/to/project-memory encounter --cursor-file /path/to/session.json
 ```
 
-## 原生目录发现与交接实测
+## 原生目录发现与交接的历史实测
 
-下列检查分别在隔离的用户目录和 Git 工作树运行。为每个范围比较安装前后的原生技能清单，并核对返回位置或范围。
+下列检查分别在隔离的用户目录和 Git 工作树运行。Claude Code 一行仅保留旧版本观察结果，当前安装器和发现脚本已移除该宿主。
 
 | 实际 CLI 版本 | 发现入口 | 个人与项目范围的结果 |
 | --- | --- | --- |

@@ -13,7 +13,7 @@ Nollm 日常开发从[速记本](../../../../sujiben/README.md)进入原生场�
 python3 lab/nollm-lab/repository_memory/comparison/check_skill_discovery.py codex
 ```
 
-参数也可选择 `claude`、`copilot`、`opencode`，或一次给出多个宿主。
+参数也可选择 `copilot`、`opencode`，或一次给出多个宿主。
 检查覆盖项目级和用户级发现；它不表示模型已经使用该技能完成开发任务。
 安装位置和普通使用方式见 [HOSTS.md](../HOSTS.md)。
 

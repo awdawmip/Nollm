@@ -12,7 +12,8 @@ from tempfile import TemporaryDirectory
 
 
 LAB = Path(__file__).resolve().parents[1]
-NAME = "nollm-repository-memory"
+sys.path.insert(0, str(LAB))
+from install_skill import HOST_DIRS, SKILL_NAME
 
 
 async def codex_catalog(exe, repo, env):
@@ -46,25 +47,19 @@ async def codex_catalog(exe, repo, env):
 
 
 def list_skill(host, exe, repo, env):
-    def run(*args, stdin=None):
-        return subprocess.run([exe, *args], cwd=repo, env=env, input=stdin, capture_output=True,
+    def run(*args):
+        return subprocess.run([exe, *args], cwd=repo, env=env, capture_output=True,
                               text=True, check=True, timeout=45).stdout
 
     if host == "codex":
         rows = asyncio.run(asyncio.wait_for(codex_catalog(exe, repo, env), timeout=45))
-    elif host == "claude":
-        message = {"type": "control_request", "request_id": "catalog",
-                   "request": {"subtype": "initialize"}}
-        lines = run("--print", "--input-format", "stream-json", "--output-format", "stream-json",
-                    "--verbose", "--no-session-persistence", stdin=json.dumps(message) + "\n")
-        reply = next(row for row in map(json.loads, lines.splitlines())
-                     if row["type"] == "control_response" and row["response"]["request_id"] == "catalog")
-        rows = reply["response"]["response"]["commands"]
     elif host == "copilot":
         rows = json.loads(run("skill", "list", "--json"))
-    else:
+    elif host == "opencode":
         rows = json.loads(run("debug", "skill"))
-    return [row for row in rows if row["name"] == NAME and row.get("enabled", True)]
+    else:
+        raise ValueError(f"unsupported skill host: {host}")
+    return [row for row in rows if row["name"] == SKILL_NAME and row.get("enabled", True)]
 
 
 def check(host, exe, root, scope):
@@ -77,7 +72,6 @@ def check(host, exe, root, scope):
     env.update(HOME=str(home), USERPROFILE=str(home), CODEX_HOME=str(codex_home),
                XDG_CONFIG_HOME=str(home / ".config"), XDG_CACHE_HOME=str(home / ".cache"),
                XDG_DATA_HOME=str(home / ".local/share"), XDG_STATE_HOME=str(home / ".local/state"),
-               CLAUDE_CONFIG_DIR=str(home / ".claude"), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
                DISABLE_AUTOUPDATER="1", OPENCODE_DISABLE_MODELS_FETCH="1")
     (codex_home / "config.toml").write_text(f'[projects.{json.dumps(str(repo))}]\ntrust_level = "trusted"\n')
     subprocess.run(["git", "init", "-q", repo], env=env, check=True)
@@ -90,11 +84,7 @@ def check(host, exe, root, scope):
     if len(rows) != 1:
         raise ValueError(f"{host}: expected one enabled skill, found {len(rows)}")
     row = rows[0]
-    if host == "claude":
-        label = "project" if scope == "repo" else "user"
-        if not row["description"].endswith(f"({label})"):
-            raise ValueError(f"Claude reported the wrong scope: {row['description']}")
-    elif host == "copilot":
+    if host == "copilot":
         if Path(row["path"]).resolve() != directory.resolve():
             raise ValueError(f"Copilot reported a different skill directory: {row['path']}")
     else:
@@ -112,7 +102,7 @@ def check(host, exe, root, scope):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("hosts", nargs="+", choices=("codex", "claude", "copilot", "opencode"))
+    parser.add_argument("hosts", nargs="+", choices=HOST_DIRS)
     args = parser.parse_args()
     report = {}
     for host in args.hosts:

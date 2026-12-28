@@ -1,5 +1,6 @@
 """Install a portable repository-memory skill into a new directory."""
 import argparse
+from itertools import pairwise
 import os
 from pathlib import Path
 from shutil import copy2
@@ -13,7 +14,6 @@ SKILL_NAME = "nollm-repository-memory"
 HOST_DIRS = {
     "codex": {"user": ".agents", "repo": ".agents"},
     "opencode": {"user": ".agents", "repo": ".agents"},
-    "claude": {"user": ".claude", "repo": ".claude"},
     "copilot": {"user": ".copilot", "repo": ".github"},
 }
 
@@ -30,10 +30,27 @@ def host_destination(host, scope, repo):
     return root / HOST_DIRS[host][scope] / "skills" / SKILL_NAME
 
 
-def install(destination):
+def new_destination(destination):
+    """Apply the repository license at the final install or deployment path."""
     destination = Path(destination).expanduser().absolute()
     if destination.exists() or destination.is_symlink():
         raise ValueError(f"destination already exists: {destination}; choose a new directory")
+    # Resolve both the spelling chosen by the caller and the filesystem target.
+    def locations(path):
+        for location in (Path(os.path.normpath(path)), path.resolve()):
+            yield tuple(map(str.casefold, location.parts))
+
+    custom = os.environ.get("CLAUDE_CONFIG_DIR")
+    excluded = tuple(locations(Path(custom).expanduser().absolute() / "skills")) if custom else ()
+    for parts in locations(destination):
+        if ((".claude", "skills") in pairwise(parts)
+                or any(parts[:len(prefix)] == prefix for prefix in excluded)):
+            raise ValueError("No Claude Strict License excludes Claude Code skill targets (.claude/skills)")
+    return destination
+
+
+def install(destination):
+    destination = new_destination(destination)
     source = LAB / "skills" / SKILL_NAME
     files = {source / "SKILL.md": Path("SKILL.md"),
              source / "scripts/memory.py": Path("scripts/memory.py"),
